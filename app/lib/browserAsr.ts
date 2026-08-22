@@ -11,9 +11,12 @@ type Recognition = {
   stop(): void;
   abort(): void;
   onresult: ((event: { results: ArrayLike<RecognitionResult> }) => void) | null;
-  onerror: (() => void) | null;
+  onerror: ((event: { error?: string }) => void) | null;
   onend: (() => void) | null;
 };
+
+/** Errors that mean the recogniser will never work here, as opposed to "try again". */
+const FATAL_ERRORS = new Set(["not-allowed", "service-not-allowed", "audio-capture", "network"]);
 
 type RecognitionConstructor = new () => Recognition;
 
@@ -39,9 +42,15 @@ export class BrowserAsrSession {
   private transcript = "";
   private finished: Promise<string> | null = null;
 
+  /** True once the browser has told us this recogniser cannot work at all. */
+  unusable = false;
+
   start(): void {
     const Ctor = constructor();
-    if (!Ctor) return;
+    if (!Ctor) {
+      this.unusable = true;
+      return;
+    }
 
     const recognition = new Ctor();
     recognition.lang = "zh-CN";
@@ -59,11 +68,18 @@ export class BrowserAsrSession {
         }
         this.transcript = text;
       };
-      recognition.onerror = () => resolve(this.transcript);
+      recognition.onerror = (event) => {
+        if (FATAL_ERRORS.has(event.error ?? "")) this.unusable = true;
+        resolve(this.transcript);
+      };
       recognition.onend = () => resolve(this.transcript);
     });
 
-    recognition.start();
+    try {
+      recognition.start();
+    } catch {
+      this.unusable = true;
+    }
   }
 
   async stop(): Promise<string> {

@@ -138,8 +138,10 @@ export default function Home() {
       if (level === "correct" || level === "close") {
         setStars((value) => value + 1);
         setRevealed(true);
-        await engineRef.current?.playUrl(zhAudioUrl(word)).catch(() => undefined);
       }
+      // A correct answer is celebrated by hearing the word; every other outcome
+      // hears it after the reaction, so "listen again" lands in the right order.
+      if (level === "correct") await playModel();
 
       const reaction = await fetch("/api/chat", {
         method: "POST",
@@ -159,15 +161,16 @@ export default function Home() {
         text: reaction?.say ?? fallbackLine.text,
       });
 
-      const retryable = level === "miss" || level === "silent";
-      if (retryable && attemptsRef.current < MAX_ATTEMPTS) {
-        await playModel();
+      if (level !== "correct") await playModel();
+
+      const canRetry =
+        (level === "miss" || level === "silent") && attemptsRef.current < MAX_ATTEMPTS;
+      if (canRetry) {
         setPhase("waiting");
         setEmotion("idle");
         return;
       }
 
-      if (retryable) await playModel();
       await advance();
     },
     [advance, playModel, say, word],
@@ -189,6 +192,9 @@ export default function Home() {
       form.append("audio", engineRef.current!.stopRecording(), "answer.wav");
     } else {
       const transcript = (await asrRef.current?.stop()) ?? "";
+      // A recogniser that cannot start here never will; drop to practice mode
+      // rather than leaving the child talking to something that cannot hear.
+      if (asrRef.current?.unusable) setAsrTier("none");
       asrRef.current = null;
       form.append("text", transcript);
     }
