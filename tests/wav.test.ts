@@ -20,7 +20,7 @@ test("encodeWav writes a header the browser can decode", () => {
   assert.equal(view.byteLength, 44 + samples.byteLength);
 });
 
-test("wrapPcmAsWav preserves the little-endian samples iApp streams", () => {
+test("wrapPcmAsWav preserves raw little-endian samples", () => {
   // -2 and 300 as signed 16-bit little endian.
   const pcm = Uint8Array.from([0xfe, 0xff, 0x2c, 0x01]);
   const buffer = wrapPcmAsWav(pcm, 24000);
