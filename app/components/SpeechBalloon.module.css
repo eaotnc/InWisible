@@ -1,0 +1,62 @@
+.balloon {
+  position: relative;
+  align-self: center;
+  max-width: 22rem;
+  min-height: 3.4rem;
+  padding: 12px 20px 14px;
+  background: var(--card);
+  border: 4px solid var(--ink);
+  border-radius: 22px;
+  box-shadow: 5px 5px 0 var(--ink);
+  transform-origin: center bottom;
+  animation: appear 220ms ease;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.9);
+  }
+}
+
+.mumble {
+  display: block;
+  min-height: 1.1em;
+  font-size: 1.15rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  line-height: 1;
+  color: var(--accent-deep);
+}
+
+.text {
+  margin: 2px 0 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--ink);
+}
+
+.tail {
+  position: absolute;
+  bottom: -19px;
+  left: 50%;
+  width: 0;
+  height: 0;
+  transform: translateX(-50%);
+  border-left: 15px solid transparent;
+  border-right: 21px solid transparent;
+  border-top: 21px solid var(--ink);
+}
+
+.tail::after {
+  content: "";
+  position: absolute;
+  top: -25px;
+  left: -10px;
+  width: 0;
+  height: 0;
+  border-left: 10px solid transparent;
+  border-right: 15px solid transparent;
+  border-top: 15px solid var(--card);
+}

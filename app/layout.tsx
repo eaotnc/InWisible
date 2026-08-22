@@ -10,7 +10,7 @@ const notoThai = Noto_Sans_Thai({
 
 export const metadata: Metadata = {
   title: "พี่ทุยตุ้ย — เพื่อนร่วมเรียนภาษาจีน",
-  description: "พี่ขี้ลืมที่ชวนหลานสอนคำภาษาจีนให้ ผ่านไมโครโฟนในเบราว์เซอร์",
+  description: "ควายขี้ลืมที่ชวนหลานสอนคำภาษาจีนให้ ผ่านไมโครโฟนในเบราว์เซอร์",
 };
 
 export const viewport: Viewport = {
