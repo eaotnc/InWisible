@@ -1,8 +1,8 @@
 "use client";
 
 import { encodeWav, float32ToInt16 } from "./wav";
-import { hasBundledLineAudio, type Line } from "./nuiLines";
 import { pickMaleVoice } from "./speechVoices";
+import { hasBundledLineAudio, type Line } from "./thuiLines";
 
 const RECORDER_WORKLET = `
 class NuiRecorder extends AudioWorkletProcessor {

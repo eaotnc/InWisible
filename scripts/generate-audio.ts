@@ -15,7 +15,7 @@ import { access, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { MsEdgeTTS, OUTPUT_FORMAT } from "msedge-tts";
 import { CURRICULUM } from "../app/lib/curriculum";
-import { allPregeneratedLines } from "../app/lib/nuiLines";
+import { allPregeneratedLines } from "../app/lib/thuiLines";
 import { synthesizeReviewedThaiPcm } from "../app/lib/voice-provider";
 import { wrapPcmAsWav } from "../app/lib/wav";
 

@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { pickMaleVoice } from "../lib/speechVoices";
 import styles from "./VoiceControls.module.css";
 
+const NO_OP_SUBSCRIBE = () => () => {};
+
 function getSpeechRecognition(): SpeechRecognitionConstructor | undefined {
   return window.SpeechRecognition ?? window.webkitSpeechRecognition;
 }
@@ -15,8 +17,6 @@ const VOICE_LANGS: { id: VoiceLang; label: string }[] = [
   { id: "th-TH", label: "TH" },
   { id: "zh-CN", label: "ZH" },
 ];
-
-const subscribeToHydration = () => () => undefined;
 
 function voiceForLang(lang: VoiceLang): SpeechSynthesisVoice | undefined {
   return pickMaleVoice(lang);
@@ -92,7 +92,7 @@ export function VoiceButtons({
   const recRef = useRef<SpeechRecognition | null>(null);
   const wantListenRef = useRef(false);
   const baseRef = useRef(value);
-  const mounted = useSyncExternalStore(subscribeToHydration, () => true, () => false);
+  const mounted = useSyncExternalStore(NO_OP_SUBSCRIBE, () => true, () => false);
   const supported = mounted && Boolean(getSpeechRecognition());
 
   const stop = useCallback(() => {

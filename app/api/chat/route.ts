@@ -1,7 +1,7 @@
 import { guardPaidRoute, jsonNoStore, requestBodyTooLarge } from "@/app/lib/api-security";
 import { wordById } from "@/app/lib/curriculum";
 import type { MatchLevel } from "@/app/lib/match";
-import { reactionLine } from "@/app/lib/nuiLines";
+import { reactionLine } from "@/app/lib/thuiLines";
 
 export const runtime = "nodejs";
 
