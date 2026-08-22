@@ -8,15 +8,22 @@
 ## ลูปการเล่น
 
 1. พี่ทุยตุ้ยถามคำศัพท์เป็นภาษาไทย
-2. เด็กเปิดเสียงเพื่อนจีนเพื่อฟังตัวอย่างได้
-3. เด็กกดไมโครโฟนและพูดคำตอบภายใน 5 วินาที
-4. Mandarin ASR ถอดเสียงคำตอบ
+2. แอปเปิดเสียงเพื่อนจีนให้ฟังเป็นตัวอย่าง
+3. เด็กกดไมโครโฟนและพูดคำตอบ
+4. Speech Recognition ของเบราว์เซอร์ถอดเสียงภาษาจีน
 5. `app/lib/match.ts` เปรียบเทียบตัวอักษร พินอิน และวรรณยุกต์
 6. โค้ดเกมให้คะแนนและเลือกผล `correct`, `close`, `miss` หรือ `silent`
 7. คำตอบที่ถูกต้องทำให้โมเดลสามมิติเต้นทันที
 
 ผลการตัดสิน สถานะเกม และประโยคตอบกลับมาจากโค้ดและคลังข้อความแบบปิด
 ไม่ใช้โมเดลภาษาใน runtime จึงทดสอบซ้ำได้และไม่เปลี่ยนตามคำตอบของโมเดล
+
+## เสียงไทยและเสียงจีน
+
+ทุยใช้เสียงผู้ชายไทย ส่วนคำต้นแบบใช้เสียงผู้ชายจีนกลางจาก Microsoft Edge TTS
+ทั้งสองชุด render เก็บไว้ล่วงหน้าและ commit ใน repository จึงเล่นได้โดยไม่ต้อง
+เรียกบริการ TTS ระหว่างเกม ในเรื่องทุยเป็นควายไทยที่พูดจีนไม่ได้ จึงต้องเปิด
+"เสียงเพื่อนจีน" ให้หลานฟังเป็นต้นแบบ
 
 ## ตัวละคร
 
@@ -27,14 +34,14 @@ WebGL ใช้งานไม่ได้ โมเดลไม่มีขา�
 
 ระบบเคารพ `prefers-reduced-motion` และยังมีเนื้อหาที่อ่านได้โดยไม่ต้องพึ่ง animation
 
-## เสียงและการรู้จำคำพูด
+แอปไม่ต้องใช้ key สำหรับเสียงหรือการฟัง และยังเล่นต่อได้เมื่อบริการข้างนอกล่ม
 
 | งาน | วิธีหลัก | ทางสำรอง |
 | --- | --- | --- |
-| ปฏิกิริยาภาษาไทย | ไฟล์ static ใน `public/audio/th/` | `speechSynthesis` เสียงผู้ชาย |
-| ฟังเด็กพูดภาษาจีน | iApp Chinese ASR | Browser ASR ภาษา `zh-CN` หรือโหมดฝึกพูด |
-| เสียงต้นแบบภาษาจีน | ไฟล์ static ใน `public/audio/zh/` | — |
-| ตัวละคร | โมเดล 3 มิติ | SVG สองมิติ |
+| เสียงไทยของพี่ทุยตุ้ย | ไฟล์ Edge TTS ใน `public/audio/th/` | `speechSynthesis` เสียงผู้ชาย |
+| ฟังเด็กพูดจีน | Web Speech Recognition ภาษา `zh-CN` | โหมดฝึกพูด (ไม่ตัดสิน) |
+| เสียงต้นแบบภาษาจีน | ไฟล์ Edge TTS ใน `public/audio/zh/` | — |
+| ตัวละคร | โมเดล 3 มิติ `public/models/thui.glb` | ทุย SVG ระหว่างโหลด/ไม่มี WebGL |
 
 ไม่มี runtime TTS หรือ realtime speech-to-speech ในลูปเกม TTS ใช้เฉพาะตอนสร้าง
 คลังเสียงล่วงหน้าด้วย `npm run gen:audio` จากนั้นต้องฟังตรวจและ commit เฉพาะไฟล์
@@ -53,38 +60,18 @@ npm run dev
 หน้า [http://localhost:3000/speech](http://localhost:3000/speech) ใช้ตรวจ Speech
 Recognition และ Text-to-Speech ของเบราว์เซอร์โดยตรง
 
-เปิดโหมดตรวจคะแนนด้วย `?debug=1` และล็อกคำแรกด้วย `?word=<id>` เช่น
-[http://localhost:3000/?word=mao&debug=1](http://localhost:3000/?word=mao&debug=1)
-แผง debug แสดงคำเป้าหมาย ข้อความจาก ASR พินอินที่ normalize แล้ว ชั้น ASR
-คะแนนเต็ม 100 เหตุผล และผลล่าสุด
-
-### Server ASR
+## สร้างคลังเสียง
 
 ```bash
-export IAPP_API_KEY=...
-export IAPP_CHILD_AUDIO_PROCESSING_APPROVED=true
-```
-
-Server ASR เปิดเมื่อมีทั้งสองตัวแปรเท่านั้น ถ้ายังไม่เปิด approval flag แอปจะใช้
-Browser ASR หรือโหมดฝึกพูด และไม่ส่งเสียงเด็กไปยังผู้ให้บริการภายนอก
-
-ห้ามเปิด approval flag จนกว่าจะตรวจสัญญาผู้ให้บริการ การเก็บรักษาและลบข้อมูล
-ขั้นตอนขอความยินยอมจากผู้ปกครอง และกฎหมายคุ้มครองข้อมูลเด็กที่เกี่ยวข้องแล้ว
-
-### สร้างคลังเสียง
-
-```bash
-export IAPP_API_KEY=...
-npm run spike
 npm run gen:audio
-npm run gen:audio -- --missing-only
-npm run gen:audio -- --limit 15
+npm run gen:audio -- --zh-only
+npm run gen:audio -- --th-only
+npm run gen:audio -- --only=greet
 ```
 
-เมื่อมี key สคริปต์ใช้ Kaitom TTS สำหรับเสียงไทย ถ้าไม่มีจะใช้ Edge TTS เสียงผู้ชาย
-เป็นตัวแทนสำหรับการพัฒนา ตัวเลือก `--limit 15` สร้างเฉพาะ 15 คำแรกพร้อมเสียง
-ทักทายและปฏิกิริยาร่วม ไม่ว่าใช้ผู้ให้บริการใด ไฟล์ใหม่ต้องผ่านการฟังตรวจโดย
-ผู้รับผิดชอบก่อน merge หรือนำไปใช้กับเด็ก
+สคริปต์ใช้ Edge TTS สร้างไฟล์ MP3 โดยไม่ต้องมี API key ตัวเลือก `--zh-only` และ
+`--th-only` จำกัดภาษา ส่วน `--only=<line-id>` สร้างประโยคไทยหนึ่งประโยค ไฟล์ใหม่
+ต้องผ่านการฟังตรวจโดยผู้รับผิดชอบก่อน merge หรือนำไปใช้กับเด็ก
 
 ## การตัดสินคำตอบ
 
@@ -110,26 +97,23 @@ npm run gen:audio -- --limit 15
 | `npm run typecheck` | รัน `tsc --noEmit` |
 | `npm run gen:audio` | สร้างคลังเสียง static ใน `public/audio/` |
 | `npm run build:model` | รวมและบีบโมเดลเป็น `public/models/thui.glb` |
-| `npm run spike` | ตรวจ iApp ASR และ build-time TTS ด้วย key จริง |
 
 ## โครงสร้างที่เกี่ยวข้อง
 
 ```text
 app/
-  page.tsx                    state machine เกม รอบละ 5 คำ คะแนน และ debug
+  page.tsx                    state machine เกมรอบละ 5 คำและการให้คะแนน
   components/ThuiCow3D.tsx    โมเดลสามมิติและท่าเต้นตอบถูก
   components/ThuiCow2D.tsx    SVG สำรองระหว่างโหลดหรือไม่มี WebGL
   components/SpeechBalloon.tsx ลูกโป่งคำพูดที่ตอบสนองตามระดับเสียง
-  lib/audioEngine.ts          อัดเสียง เล่นไฟล์ static และ browser fallback
-  lib/audio-upload.ts         ตรวจ PCM16 mono 16 kHz WAV และจำกัด 5 วินาที
-  lib/voice-provider.ts       iApp ASR runtime และ Kaitom TTS build-time
+  lib/audioEngine.ts          เล่นไฟล์ static และ browser fallback
+  lib/browserAsr.ts           Speech Recognition ภาษาจีนในเบราว์เซอร์
   lib/match.ts                ตัดสินคำตอบแบบ deterministic เต็ม 100 คะแนน
   lib/curriculum.ts           ชุดคำศัพท์ปิด 200 คำใน 10 หมวด
   lib/thuiLines.ts            คลังประโยคไทยที่ render ล่วงหน้า
-  api/listen/route.ts         รับคำตอบและเรียก Mandarin ASR
+  api/listen/route.ts         ตรวจ transcript และตัดสินคะแนน
   api/chat/route.ts           เลือกปฏิกิริยาจากคลังตามผลคะแนน
 scripts/
   generate-audio.ts           สร้างไฟล์ static ด้วย TTS นอก runtime
   build-model.ts              รวมและบีบโมเดล GLB
-  spike.ts                    ตรวจ integration ของ iApp
 ```

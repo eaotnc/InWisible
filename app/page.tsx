@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 import SpeechBalloon from "./components/SpeechBalloon";
 import ThuiCow2D from "./components/ThuiCow2D";
 import ThuiCow3D from "./components/ThuiCow3D";
@@ -15,7 +15,7 @@ import styles from "./page.module.css";
 
 type Stage = "intro" | "playing" | "summary";
 type Phase = "asking" | "waiting" | "listening" | "judging" | "reacting";
-type AsrTier = "server" | "browser" | "none";
+type AsrTier = "browser" | "none";
 
 const MAX_ATTEMPTS = 4;
 const LISTEN_TIMEOUT_MS = 12000;
@@ -52,7 +52,6 @@ export default function Home() {
   const [round, setRound] = useState<Word[]>([]);
   const [index, setIndex] = useState(0);
   const [asrTier, setAsrTier] = useState<AsrTier>("none");
-  const [micLevel, setMicLevel] = useState(0);
   const [busy, setBusy] = useState(false);
   const [attempts, setAttempts] = useState(0);
   const [celebrateToken, setCelebrateToken] = useState(0);
@@ -66,17 +65,6 @@ export default function Home() {
   const stopTimerRef = useRef<number | null>(null);
 
   const word = round[index];
-
-  useEffect(() => {
-    if (phase !== "listening") return;
-    let frame = 0;
-    const tick = () => {
-      setMicLevel(engineRef.current?.getMouthLevel() ?? 0);
-      frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [phase]);
 
   const mouthLevel = useCallback(() => engineRef.current?.getMouthLevel() ?? 0, []);
   const markCowReady = useCallback(() => setCowReady(true), []);
@@ -126,12 +114,7 @@ export default function Home() {
     try {
       const engine = await AudioEngine.create();
       engineRef.current = engine;
-
-      const config = await fetch("/api/config")
-        .then((r) => r.json())
-        .catch(() => ({ serverAsr: false, serverTts: false }));
-      if (!config.serverTts) engine.serverTtsAvailable = false;
-      setAsrTier(config.serverAsr ? "server" : browserAsrSupported() ? "browser" : "none");
+      setAsrTier(browserAsrSupported() ? "browser" : "none");
 
       const next = pickRound();
       setRound(next);
@@ -181,7 +164,6 @@ export default function Home() {
         body: JSON.stringify({
           level,
           wordId: word.id,
-          preferBank: engineRef.current?.serverTtsAvailable === false,
         }),
       })
         .then((r) => r.json())
@@ -222,19 +204,14 @@ export default function Home() {
     }
     setPhase("judging");
     setEmotion("thinking");
-    setMicLevel(0);
 
     const form = new FormData();
     form.append("wordId", word.id);
 
-    if (asrTier === "server") {
-      form.append("audio", engineRef.current!.stopRecording(), "answer.wav");
-    } else {
-      const transcript = (await asrRef.current?.stop()) ?? "";
-      if (asrRef.current?.unusable) setAsrTier("none");
-      asrRef.current = null;
-      form.append("text", transcript);
-    }
+    const transcript = (await asrRef.current?.stop()) ?? "";
+    if (asrRef.current?.unusable) setAsrTier("none");
+    asrRef.current = null;
+    form.append("text", transcript);
 
     await engineRef.current?.finishListening();
 
@@ -244,7 +221,7 @@ export default function Home() {
 
     setHeard(result?.heard ?? "");
     await judge((result?.level as MatchLevel) ?? "silent");
-  }, [asrTier, judge, word]);
+  }, [judge, word]);
 
   const startListening = useCallback(async () => {
     if (!word) return;
@@ -257,9 +234,7 @@ export default function Home() {
 
     await engineRef.current?.prepareToListen(asrTier === "browser");
 
-    if (asrTier === "server") {
-      await engineRef.current?.startRecording();
-    } else if (asrTier === "browser") {
+    if (asrTier === "browser") {
       const session = new BrowserAsrSession();
       asrRef.current = session;
       session.start();
@@ -379,7 +354,7 @@ export default function Home() {
               </button>
             ) : phase === "listening" ? (
               <button className={`${styles.mic} ${styles.micActive}`} onClick={stopListening}>
-                <span className={styles.level} style={{ transform: `scaleY(${0.2 + micLevel})` }} />
+                <span className={styles.level} />
                 พูดเสร็จแล้ว
               </button>
             ) : (
@@ -407,11 +382,9 @@ export default function Home() {
       ) : null}
 
       <footer className={styles.footer}>
-        {asrTier === "server"
-          ? "ฟังด้วย iApp Chinese ASR"
-          : asrTier === "browser"
-            ? "ฟังด้วยตัวรู้จำเสียงของเบราว์เซอร์ (ยังไม่ได้ตั้งค่า IAPP_API_KEY)"
-            : "โหมดฝึกพูด — ยังไม่มีตัวรู้จำเสียง"}
+        {asrTier === "browser"
+          ? "ฟังด้วย Speech Recognition ภาษาจีนของเบราว์เซอร์"
+          : "โหมดฝึกพูด — เบราว์เซอร์นี้ไม่มี Speech Recognition"}
       </footer>
     </main>
   );

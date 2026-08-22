@@ -10,7 +10,6 @@
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test tests/*.test.ts",
     "gen:audio": "tsx scripts/generate-audio.ts",
-    "spike": "tsx scripts/spike.ts",
     "build:model": "tsx scripts/build-model.ts"
   },
   "dependencies": {

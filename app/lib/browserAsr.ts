@@ -16,7 +16,7 @@ type Recognition = {
 };
 
 /** Errors that mean the recogniser will never work here, as opposed to "try again". */
-const FATAL_ERRORS = new Set(["not-allowed", "service-not-allowed"]);
+const FATAL_ERRORS = new Set(["not-allowed", "service-not-allowed", "audio-capture", "network"]);
 
 type RecognitionConstructor = new () => Recognition;
 
@@ -34,8 +34,8 @@ export function browserAsrSupported(): boolean {
 }
 
 /**
- * Mandarin recognition without a server key. Used when `IAPP_API_KEY` is absent
- * so the conversation still works, at the cost of depending on the browser.
+ * Mandarin recognition using the browser's built-in Speech Recognition API.
+ * Audio stays in that browser flow; the app server receives only the transcript.
  */
 export class BrowserAsrSession {
   private recognition: Recognition | null = null;

@@ -5,11 +5,12 @@ import type { MatchLevel } from "./match";
 export type Line = { id: string; text: string };
 
 /**
- * Every line the cow can fall back to has a stable id so `scripts/generate-audio.mjs`
- * can render it ahead of time. Runtime code only chooses from these reviewed lines;
- * it never sends child-facing text to a generative speech service.
+ * Every line has a stable id so `scripts/generate-audio.ts` can render it ahead
+ * of time. Runtime code only chooses from reviewed lines, keeping the demo fast,
+ * deterministic, and independent of speech-provider credentials.
  *
- * Lines must never contain Chinese characters because Nui speaks Thai only.
+ * Lines must never contain Chinese characters: Thui speaks Thai and plays a
+ * separate Mandarin model recording so the learner hears a native voice.
  */
 const REACTIONS: Record<MatchLevel, string[]> = {
   correct: [

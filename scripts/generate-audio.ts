@@ -4,17 +4,14 @@
  *
  *   npm run gen:audio
  *
- * Mandarin always comes from Microsoft Edge's free voices — no key, and the
+ * Mandarin and Thai both come from Microsoft Edge's free voices. The generated
  * files are committed so the demo cannot be broken by conference wifi.
- * Thai uses the Kaitom (male) voice when `IAPP_API_KEY` is set and falls back to
- * Edge's male Thai voice (Niwat) so the app is usable before any key exists.
  */
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { MsEdgeTTS, OUTPUT_FORMAT } from "msedge-tts";
 import { CURRICULUM } from "../app/lib/curriculum";
 import { allPregeneratedLines } from "../app/lib/thuiLines";
-import { wrapPcmAsWav } from "../app/lib/wav";
 
 const OUT_ZH = path.join(process.cwd(), "public", "audio", "zh");
 const OUT_TH = path.join(process.cwd(), "public", "audio", "th");
@@ -57,7 +54,7 @@ async function main() {
 
   if (zhOnly) return;
 
-  // Always bake Thai with Niwat (male). iApp at runtime is a fallback only.
+  // Always bake Thai with Niwat so runtime needs no TTS provider or API key.
   const thVoice = await pickVoice(TH_VOICES);
   console.log(`Thai voice: ${thVoice}`);
 

@@ -1,55 +1,18 @@
 "use client";
 
-import { encodeWav, float32ToInt16 } from "./wav";
 import { pickMaleVoice } from "./speechVoices";
 import type { Line } from "./thuiLines";
 
-const RECORDER_WORKLET = `
-class NuiRecorder extends AudioWorkletProcessor {
-  process(inputs) {
-    const channel = inputs[0] && inputs[0][0];
-    if (channel) this.port.postMessage(new Float32Array(channel));
-    return true;
-  }
-}
-registerProcessor("nui-recorder", NuiRecorder);
-`;
-
-const UPLOAD_SAMPLE_RATE = 16000;
-
-function downsample(input: Float32Array, from: number, to: number): Float32Array {
-  if (to >= from) return input;
-  const ratio = from / to;
-  const output = new Float32Array(Math.floor(input.length / ratio));
-  for (let i = 0; i < output.length; i += 1) {
-    const start = Math.floor(i * ratio);
-    const end = Math.min(input.length, Math.floor((i + 1) * ratio));
-    let sum = 0;
-    for (let j = start; j < end; j += 1) sum += input[j];
-    output[i] = sum / Math.max(1, end - start);
-  }
-  return output;
-}
-
 /**
- * Owns the single `AudioContext` the app is allowed to create, and exposes one
- * mouth level that the cow polls regardless of which tier is producing sound.
+ * Plays the pre-rendered voice bank through one AudioContext and exposes an
+ * audio level that drives the cow's head and speech balloon.
  */
 export class AudioEngine {
   private readonly ctx: AudioContext;
   private readonly analyser: AnalyserNode;
   private readonly samples = new Uint8Array(1024);
 
-  private micStream: MediaStream | null = null;
-  private micNode: AudioWorkletNode | null = null;
-  private micSource: MediaStreamAudioSourceNode | null = null;
-  private chunks: Float32Array[] = [];
-
   private syntheticUntil = 0;
-  private workletReady: Promise<void> | null = null;
-
-  /** Flips to false the first time iApp TTS fails so we stop paying for the round trip. */
-  serverTtsAvailable = true;
 
   private constructor(ctx: AudioContext) {
     this.ctx = ctx;
@@ -119,32 +82,13 @@ export class AudioEngine {
   }
 
   /**
-   * Speaks Thai through the best tier still working: the Kaitom voice, then the
-   * pre-rendered recording of this exact line, then the browser's own voice.
+   * Uses the committed male Thai recording first, then the browser's male voice.
    */
   async speakThai(line: Line): Promise<void> {
-    // Prefer the male Niwat bank so new lines never fall through to a female
-    // browser voice (macOS Thai is usually Kanya).
-    for (const extension of ["mp3", "wav"]) {
-      try {
-        return await this.playUrl(`/audio/th/${line.id}.${extension}?v=niwat`);
-      } catch {
-        continue;
-      }
-    }
-
-    if (this.serverTtsAvailable) {
-      try {
-        const response = await fetch("/api/say", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text: line.text }),
-        });
-        if (response.ok) return await this.playArrayBuffer(await response.arrayBuffer());
-        this.serverTtsAvailable = false;
-      } catch {
-        this.serverTtsAvailable = false;
-      }
+    try {
+      return await this.playUrl(`/audio/th/${line.id}.mp3?v=niwat`);
+    } catch {
+      // Dynamic or not-yet-bundled lines fall back to the browser voice.
     }
 
     await this.speakWithBrowser(line.text);
@@ -167,49 +111,5 @@ export class AudioEngine {
       this.syntheticUntil = performance.now() + 15000;
       speechSynthesis.speak(utterance);
     });
-  }
-
-  async startRecording(): Promise<void> {
-    this.chunks = [];
-    this.micStream = await navigator.mediaDevices.getUserMedia({
-      audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
-    });
-
-    if (!this.workletReady) {
-      const url = URL.createObjectURL(new Blob([RECORDER_WORKLET], { type: "text/javascript" }));
-      this.workletReady = this.ctx.audioWorklet.addModule(url).finally(() => URL.revokeObjectURL(url));
-    }
-    await this.workletReady;
-
-    this.micSource = this.ctx.createMediaStreamSource(this.micStream);
-    this.micNode = new AudioWorkletNode(this.ctx, "nui-recorder");
-    this.micNode.port.onmessage = (event) => this.chunks.push(event.data as Float32Array);
-    // Routed to the analyser (not the speakers) so the cow reacts without feedback.
-    this.micSource.connect(this.micNode);
-    this.micSource.connect(this.analyser);
-    this.analyser.disconnect();
-  }
-
-  /** Returns a mono 16 kHz WAV, the format iApp ASR accepts. */
-  stopRecording(): Blob {
-    this.micSource?.disconnect();
-    this.micNode?.disconnect();
-    this.micNode = null;
-    this.micSource = null;
-    this.micStream?.getTracks().forEach((track) => track.stop());
-    this.micStream = null;
-    this.analyser.connect(this.ctx.destination);
-
-    const total = this.chunks.reduce((sum, chunk) => sum + chunk.length, 0);
-    const merged = new Float32Array(total);
-    let offset = 0;
-    for (const chunk of this.chunks) {
-      merged.set(chunk, offset);
-      offset += chunk.length;
-    }
-    this.chunks = [];
-
-    const reduced = downsample(merged, this.ctx.sampleRate, UPLOAD_SAMPLE_RATE);
-    return new Blob([encodeWav(float32ToInt16(reduced), UPLOAD_SAMPLE_RATE)], { type: "audio/wav" });
   }
 }
