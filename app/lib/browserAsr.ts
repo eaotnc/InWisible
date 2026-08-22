@@ -1,6 +1,6 @@
 "use client";
 
-type RecognitionResult = { 0: { transcript: string }; length: number };
+type RecognitionResult = { 0: { transcript: string }; isFinal?: boolean; length: number };
 
 type Recognition = {
   lang: string;
@@ -10,7 +10,7 @@ type Recognition = {
   start(): void;
   stop(): void;
   abort(): void;
-  onresult: ((event: { results: ArrayLike<RecognitionResult> }) => void) | null;
+  onresult: ((event: { resultIndex: number; results: ArrayLike<RecognitionResult> }) => void) | null;
   onerror: ((event: { error?: string }) => void) | null;
   onend: (() => void) | null;
 };
@@ -41,6 +41,7 @@ export class BrowserAsrSession {
   private recognition: Recognition | null = null;
   private transcript = "";
   private finished: Promise<string> | null = null;
+  private stopped = false;
   private declareUnusable!: () => void;
 
   /** True once the browser has told us this recogniser cannot work at all. */
@@ -63,10 +64,11 @@ export class BrowserAsrSession {
 
     const recognition = new Ctor();
     recognition.lang = "zh-CN";
-    recognition.continuous = false;
+    recognition.continuous = true;
     recognition.interimResults = true;
     recognition.maxAlternatives = 1;
 
+    this.stopped = false;
     this.transcript = "";
     this.recognition = recognition;
     this.finished = new Promise<string>((resolve) => {
@@ -75,13 +77,26 @@ export class BrowserAsrSession {
         for (let i = 0; i < event.results.length; i += 1) {
           text += event.results[i][0].transcript;
         }
-        this.transcript = text;
+        this.transcript = text.trim();
       };
       recognition.onerror = (event) => {
-        if (FATAL_ERRORS.has(event.error ?? "")) this.declareUnusable();
+        const error = event.error ?? "";
+        if (error === "no-speech" || error === "aborted") return;
+        if (FATAL_ERRORS.has(error)) this.declareUnusable();
+        if (this.stopped || FATAL_ERRORS.has(error)) resolve(this.transcript);
+      };
+      recognition.onend = () => {
+        if (!this.stopped) {
+          try {
+            recognition.start();
+            return;
+          } catch {
+            resolve(this.transcript);
+            return;
+          }
+        }
         resolve(this.transcript);
       };
-      recognition.onend = () => resolve(this.transcript);
     });
 
     try {
@@ -92,8 +107,13 @@ export class BrowserAsrSession {
   }
 
   async stop(): Promise<string> {
-    if (!this.recognition || !this.finished) return "";
-    this.recognition.stop();
+    if (!this.recognition || !this.finished) return this.transcript;
+    this.stopped = true;
+    try {
+      this.recognition.stop();
+    } catch {
+      /* already stopped */
+    }
     const result = await Promise.race([
       this.finished,
       new Promise<string>((resolve) => setTimeout(() => resolve(this.transcript), 2500)),

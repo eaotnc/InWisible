@@ -10,15 +10,15 @@ import { BrowserAsrSession, browserAsrSupported } from "./lib/browserAsr";
 import { CURRICULUM, WORDS_PER_ROUND, zhAudioUrl } from "./lib/curriculum";
 import type { Word } from "./lib/curriculum";
 import type { MatchLevel } from "./lib/match";
-import { GREETING, SUMMARY, askLine, reactionLine } from "./lib/thuiLines";
+import { GREETING, LAST_CHANCE, REPEAT_PROMPT, SUMMARY, askLine, reactionLine } from "./lib/thuiLines";
 import styles from "./page.module.css";
 
 type Stage = "intro" | "playing" | "summary";
 type Phase = "asking" | "waiting" | "listening" | "judging" | "reacting";
 type AsrTier = "browser" | "none";
 
-const MAX_ATTEMPTS = 2;
-const LISTEN_TIMEOUT_MS = 6000;
+const MAX_ATTEMPTS = 4;
+const LISTEN_TIMEOUT_MS = 12000;
 
 function pickRound(): Word[] {
   return [...CURRICULUM].sort(() => Math.random() - 0.5).slice(0, WORDS_PER_ROUND);
@@ -53,6 +53,7 @@ export default function Home() {
   const [index, setIndex] = useState(0);
   const [asrTier, setAsrTier] = useState<AsrTier>("none");
   const [busy, setBusy] = useState(false);
+  const [attempts, setAttempts] = useState(0);
   const [celebrateToken, setCelebrateToken] = useState(0);
   const [cowReady, setCowReady] = useState(false);
   // Server-rendered as false so the 2D placeholder is what ships in the HTML.
@@ -78,19 +79,34 @@ export default function Home() {
     }
   }, []);
 
+  const playModel = useCallback(async (target?: Word) => {
+    const next = target ?? word;
+    if (!next) return;
+    setRevealed(true);
+    try {
+      await engineRef.current?.playUrl(zhAudioUrl(next));
+    } catch {
+      setCaption("ยังไม่มีไฟล์เสียงคำนี้ ลองรัน npm run gen:audio ก่อนนะ");
+    }
+  }, [word]);
+
   const ask = useCallback(
     async (next: Word) => {
       attemptsRef.current = 0;
+      setAttempts(0);
       setRevealed(false);
       setVerdict(null);
       setHeard("");
       setPhase("asking");
       setEmotion("thinking");
       await say(askLine(next));
+      setEmotion("listening");
+      await playModel(next);
+      await say(REPEAT_PROMPT);
       setEmotion("idle");
       setPhase("waiting");
     },
-    [say],
+    [playModel, say],
   );
 
   const start = useCallback(async () => {
@@ -124,16 +140,6 @@ export default function Home() {
     setIndex(nextIndex);
     await ask(round[nextIndex]);
   }, [ask, index, round, say]);
-
-  const playModel = useCallback(async () => {
-    if (!word) return;
-    setRevealed(true);
-    try {
-      await engineRef.current?.playUrl(zhAudioUrl(word));
-    } catch {
-      setCaption("ยังไม่มีไฟล์เสียงคำนี้ ลองรัน npm run gen:audio ก่อนนะ");
-    }
-  }, [word]);
 
   const judge = useCallback(
     async (level: MatchLevel) => {
@@ -174,6 +180,13 @@ export default function Home() {
       const canRetry =
         (level === "miss" || level === "silent") && attemptsRef.current < MAX_ATTEMPTS;
       if (canRetry) {
+        const lastTry = attemptsRef.current === MAX_ATTEMPTS - 1;
+        if (lastTry) {
+          setEmotion("confused");
+          await say(LAST_CHANCE);
+        } else {
+          await say(REPEAT_PROMPT);
+        }
         setPhase("waiting");
         setEmotion("idle");
         return;
@@ -200,6 +213,8 @@ export default function Home() {
     asrRef.current = null;
     form.append("text", transcript);
 
+    await engineRef.current?.finishListening();
+
     const result = await fetch("/api/listen", { method: "POST", body: form })
       .then((r) => (r.ok ? r.json() : null))
       .catch(() => null);
@@ -211,18 +226,18 @@ export default function Home() {
   const startListening = useCallback(async () => {
     if (!word) return;
     attemptsRef.current += 1;
+    setAttempts(attemptsRef.current);
     setHeard("");
     setVerdict(null);
     setPhase("listening");
     setEmotion("listening");
 
+    await engineRef.current?.prepareToListen(asrTier === "browser");
+
     if (asrTier === "browser") {
       const session = new BrowserAsrSession();
       asrRef.current = session;
       session.start();
-      // A recogniser that reports audio-capture or not-allowed is dead on
-      // arrival. Abandon the attempt now instead of making the child wait out
-      // the whole listening window for a verdict that cannot come.
       void session.whenUnusable.then(() => {
         if (asrRef.current !== session) return;
         asrRef.current = null;
@@ -230,6 +245,7 @@ export default function Home() {
         setAsrTier("none");
         setPhase("waiting");
         setEmotion("idle");
+        void engineRef.current?.finishListening();
       });
     }
 
@@ -311,6 +327,19 @@ export default function Home() {
             ))}
           </div>
 
+          {(() => {
+            const remaining = MAX_ATTEMPTS - attempts;
+            const lastChance = remaining <= 1;
+            return (
+              <p
+                className={`${styles.tries} ${lastChance ? styles.triesLast : ""}`}
+                data-testid="tries"
+              >
+                {lastChance ? "ครั้งสุดท้าย!" : `เหลือ ${remaining} ครั้ง`}
+              </p>
+            );
+          })()}
+
           {heard ? (
             <p className={styles.heard} data-testid="heard">
               พี่ทุยตุ้ยได้ยินว่า “{heard}”
@@ -330,12 +359,12 @@ export default function Home() {
               </button>
             ) : (
               <button className={styles.mic} onClick={startListening} disabled={!idle}>
-                {phase === "judging" ? "พี่ทุยตุ้ยกำลังฟัง…" : "กดแล้วพูดเลย"}
+                {phase === "judging" ? "พี่ทุยตุ้ยกำลังฟัง…" : "กดแล้วพูดตาม"}
               </button>
             )}
 
-            <button className={styles.secondary} onClick={playModel} disabled={!idle}>
-              ฟังเพื่อนจีน
+            <button className={styles.secondary} onClick={() => void playModel()} disabled={!idle}>
+              ฟังอีกครั้ง
             </button>
           </div>
         </>
