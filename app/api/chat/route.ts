@@ -1,6 +1,6 @@
 import { wordById } from "@/app/lib/curriculum";
 import type { MatchLevel } from "@/app/lib/match";
-import { reactionLine } from "@/app/lib/nuiLines";
+import { reactionLine } from "@/app/lib/thuiLines";
 import { GATEWAY_CHAT, GROK_MODEL, gatewayKey, stripCjk } from "@/app/lib/providers";
 
 export const runtime = "nodejs";

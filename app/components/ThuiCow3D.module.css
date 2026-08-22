@@ -1,0 +1,10 @@
+.stage {
+  width: 100%;
+  max-width: 300px;
+  aspect-ratio: 1 / 1;
+}
+
+.canvas {
+  display: block;
+  touch-action: none;
+}

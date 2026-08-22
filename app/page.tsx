@@ -1,14 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import NuiCow from "./components/NuiCow";
-import type { Emotion } from "./components/NuiCow";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import SpeechBalloon from "./components/SpeechBalloon";
+import ThuiCow2D from "./components/ThuiCow2D";
+import ThuiCow3D from "./components/ThuiCow3D";
+import type { Emotion } from "./components/ThuiCow3D";
 import { AudioEngine } from "./lib/audioEngine";
 import { BrowserAsrSession, browserAsrSupported } from "./lib/browserAsr";
 import { CURRICULUM, WORDS_PER_ROUND, zhAudioUrl } from "./lib/curriculum";
 import type { Word } from "./lib/curriculum";
 import type { MatchLevel } from "./lib/match";
-import { GREETING, SUMMARY, askLine, reactionLine } from "./lib/nuiLines";
+import { GREETING, SUMMARY, askLine, reactionLine } from "./lib/thuiLines";
 import styles from "./page.module.css";
 
 type Stage = "intro" | "playing" | "summary";
@@ -21,6 +23,21 @@ const LISTEN_TIMEOUT_MS = 6000;
 function pickRound(): Word[] {
   return [...CURRICULUM].sort(() => Math.random() - 0.5).slice(0, WORDS_PER_ROUND);
 }
+
+let webglSupport: boolean | null = null;
+
+function hasWebgl(): boolean {
+  if (webglSupport === null) {
+    try {
+      webglSupport = Boolean(document.createElement("canvas").getContext("webgl2"));
+    } catch {
+      webglSupport = false;
+    }
+  }
+  return webglSupport;
+}
+
+const NO_OP_SUBSCRIBE = () => () => {};
 
 export default function Home() {
   const [stage, setStage] = useState<Stage>("intro");
@@ -37,6 +54,10 @@ export default function Home() {
   const [asrTier, setAsrTier] = useState<AsrTier>("none");
   const [micLevel, setMicLevel] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [celebrateToken, setCelebrateToken] = useState(0);
+  const [cowReady, setCowReady] = useState(false);
+  // Server-rendered as false so the 2D placeholder is what ships in the HTML.
+  const webgl = useSyncExternalStore(NO_OP_SUBSCRIBE, hasWebgl, () => false);
 
   const engineRef = useRef<AudioEngine | null>(null);
   const asrRef = useRef<BrowserAsrSession | null>(null);
@@ -57,6 +78,7 @@ export default function Home() {
   }, [phase]);
 
   const mouthLevel = useCallback(() => engineRef.current?.getMouthLevel() ?? 0, []);
+  const markCowReady = useCallback(() => setCowReady(true), []);
 
   const say = useCallback(async (line: { id: string; text: string }) => {
     setCaption(line.text);
@@ -112,6 +134,7 @@ export default function Home() {
     if (nextIndex >= round.length) {
       setStage("summary");
       setEmotion("happy");
+      setCelebrateToken((token) => token + 1);
       await say(SUMMARY);
       return;
     }
@@ -141,7 +164,10 @@ export default function Home() {
       }
       // A correct answer is celebrated by hearing the word; every other outcome
       // hears it after the reaction, so "listen again" lands in the right order.
-      if (level === "correct") await playModel();
+      if (level === "correct") {
+        setCelebrateToken((token) => token + 1);
+        await playModel();
+      }
 
       const reaction = await fetch("/api/chat", {
         method: "POST",
@@ -192,8 +218,6 @@ export default function Home() {
       form.append("audio", engineRef.current!.stopRecording(), "answer.wav");
     } else {
       const transcript = (await asrRef.current?.stop()) ?? "";
-      // A recogniser that cannot start here never will; drop to practice mode
-      // rather than leaving the child talking to something that cannot hear.
       if (asrRef.current?.unusable) setAsrTier("none");
       asrRef.current = null;
       form.append("text", transcript);
@@ -245,10 +269,11 @@ export default function Home() {
     setRevealed(true);
     setPhase("reacting");
     setEmotion("happy");
-    await engineRef.current?.playUrl(zhAudioUrl(word)).catch(() => undefined);
+    setCelebrateToken((token) => token + 1);
+    await playModel();
     await say(reactionLine("correct"));
     await advance();
-  }, [advance, say, word]);
+  }, [advance, playModel, say]);
 
   const idle = phase === "waiting" && !speaking;
 
@@ -259,8 +284,25 @@ export default function Home() {
         <p className={styles.subtitle}>เพื่อนร่วมเรียนภาษาจีนที่ขี้ลืมที่สุดในโลก</p>
       </header>
 
+      <SpeechBalloon text={caption} speaking={speaking} getLevel={speaking ? mouthLevel : null} />
+
       <div className={styles.stage}>
-        <NuiCow emotion={emotion} getMouthLevel={speaking ? mouthLevel : null} />
+        <div className={styles.cowSlot}>
+          {webgl ? (
+            <ThuiCow3D
+              emotion={emotion}
+              getMouthLevel={speaking ? mouthLevel : null}
+              celebrateToken={celebrateToken}
+              keepDancing={stage === "summary"}
+              onReady={markCowReady}
+            />
+          ) : null}
+          {!webgl || !cowReady ? (
+            <div className={styles.cowPlaceholder}>
+              <ThuiCow2D emotion={emotion} getMouthLevel={speaking ? mouthLevel : null} />
+            </div>
+          ) : null}
+        </div>
 
         {stage === "playing" && word ? (
           <div className={styles.card} data-testid="word-card">
@@ -277,12 +319,6 @@ export default function Home() {
           </div>
         ) : null}
       </div>
-
-      {caption ? (
-        <p className={styles.caption} data-testid="caption">
-          {caption}
-        </p>
-      ) : null}
 
       {stage === "intro" ? (
         <button className={styles.primary} onClick={start} disabled={busy}>
