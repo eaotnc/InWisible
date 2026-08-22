@@ -1,5 +1,5 @@
-const MALE = /male|man|boy|niwat|prasit|yunxi|yunjian|yunyang|yunye|kangkang/i;
-const FEMALE = /female|woman|girl|xiaoxiao|xiaoyi|xiaoshuang|premwadee|achara|huihui/i;
+const MALE = /male|man|boy|niwat|prasit|suraphol|somchai|yunyang|yunjian|yunye|yunfeng/i;
+const FEMALE = /female|woman|girl|kanya|narisa|premwadee|achara|xiaoxiao|xiaoyi|xiaoshuang|huihui/i;
 
 /** Prefer a male system voice so พี่ทุยตุ้ย does not sound like a woman. */
 export function pickMaleVoice(lang: string): SpeechSynthesisVoice | undefined {

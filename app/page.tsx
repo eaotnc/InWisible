@@ -8,7 +8,7 @@ import { BrowserAsrSession, browserAsrSupported } from "./lib/browserAsr";
 import { CURRICULUM, WORDS_PER_ROUND, zhAudioUrl } from "./lib/curriculum";
 import type { Word } from "./lib/curriculum";
 import type { MatchLevel } from "./lib/match";
-import { GREETING, SUMMARY, askLine, reactionLine } from "./lib/nuiLines";
+import { GREETING, REPEAT_PROMPT, SUMMARY, askLine, reactionLine } from "./lib/nuiLines";
 import styles from "./page.module.css";
 
 type Stage = "intro" | "playing" | "summary";
@@ -68,6 +68,17 @@ export default function Home() {
     }
   }, []);
 
+  const playModel = useCallback(async (target?: Word) => {
+    const next = target ?? word;
+    if (!next) return;
+    setRevealed(true);
+    try {
+      await engineRef.current?.playUrl(zhAudioUrl(next));
+    } catch {
+      setCaption("ยังไม่มีไฟล์เสียงคำนี้ ลองรัน npm run gen:audio ก่อนนะ");
+    }
+  }, [word]);
+
   const ask = useCallback(
     async (next: Word) => {
       attemptsRef.current = 0;
@@ -77,10 +88,13 @@ export default function Home() {
       setPhase("asking");
       setEmotion("thinking");
       await say(askLine(next));
+      setEmotion("listening");
+      await playModel(next);
+      await say(REPEAT_PROMPT);
       setEmotion("idle");
       setPhase("waiting");
     },
-    [say],
+    [playModel, say],
   );
 
   const start = useCallback(async () => {
@@ -119,16 +133,6 @@ export default function Home() {
     await ask(round[nextIndex]);
   }, [ask, index, round, say]);
 
-  const playModel = useCallback(async () => {
-    if (!word) return;
-    setRevealed(true);
-    try {
-      await engineRef.current?.playUrl(zhAudioUrl(word));
-    } catch {
-      setCaption("ยังไม่มีไฟล์เสียงคำนี้ ลองรัน npm run gen:audio ก่อนนะ");
-    }
-  }, [word]);
-
   const judge = useCallback(
     async (level: MatchLevel) => {
       setVerdict(level);
@@ -166,6 +170,7 @@ export default function Home() {
       const canRetry =
         (level === "miss" || level === "silent") && attemptsRef.current < MAX_ATTEMPTS;
       if (canRetry) {
+        await say(REPEAT_PROMPT);
         setPhase("waiting");
         setEmotion("idle");
         return;
@@ -245,7 +250,6 @@ export default function Home() {
     setRevealed(true);
     setPhase("reacting");
     setEmotion("happy");
-    await engineRef.current?.playUrl(zhAudioUrl(word)).catch(() => undefined);
     await say(reactionLine("correct"));
     await advance();
   }, [advance, say, word]);
@@ -319,12 +323,12 @@ export default function Home() {
               </button>
             ) : (
               <button className={styles.mic} onClick={startListening} disabled={!idle}>
-                {phase === "judging" ? "พี่ทุยตุ้ยกำลังฟัง…" : "กดแล้วพูดเลย"}
+                {phase === "judging" ? "พี่ทุยตุ้ยกำลังฟัง…" : "กดแล้วพูดตาม"}
               </button>
             )}
 
-            <button className={styles.secondary} onClick={playModel} disabled={!idle}>
-              ฟังเพื่อนจีน
+            <button className={styles.secondary} onClick={() => void playModel()} disabled={!idle}>
+              ฟังอีกครั้ง
             </button>
           </div>
         </>

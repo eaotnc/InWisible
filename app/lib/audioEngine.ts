@@ -101,6 +101,16 @@ export class AudioEngine {
    * pre-rendered recording of this exact line, then the browser's own voice.
    */
   async speakThai(line: Line): Promise<void> {
+    // Prefer the male Niwat bank so new lines never fall through to a female
+    // browser voice (macOS Thai is usually Kanya).
+    for (const extension of ["mp3", "wav"]) {
+      try {
+        return await this.playUrl(`/audio/th/${line.id}.${extension}?v=niwat`);
+      } catch {
+        continue;
+      }
+    }
+
     if (this.serverTtsAvailable) {
       try {
         const response = await fetch("/api/say", {
@@ -112,15 +122,6 @@ export class AudioEngine {
         this.serverTtsAvailable = false;
       } catch {
         this.serverTtsAvailable = false;
-      }
-    }
-
-    // Extension depends on which voice rendered the bank: Kaitom emits WAV, Edge MP3.
-    for (const extension of ["mp3", "wav"]) {
-      try {
-        return await this.playUrl(`/audio/th/${line.id}.${extension}`);
-      } catch {
-        continue;
       }
     }
 

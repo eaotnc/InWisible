@@ -14,12 +14,11 @@ import path from "node:path";
 import { MsEdgeTTS, OUTPUT_FORMAT } from "msedge-tts";
 import { CURRICULUM } from "../app/lib/curriculum";
 import { allPregeneratedLines } from "../app/lib/nuiLines";
-import { wrapPcmAsWav } from "../app/lib/wav";
 
 const OUT_ZH = path.join(process.cwd(), "public", "audio", "zh");
 const OUT_TH = path.join(process.cwd(), "public", "audio", "th");
 
-const ZH_VOICES = ["zh-CN-YunxiNeural", "zh-CN-YunyangNeural", "zh-CN-YunjianNeural"];
+const ZH_VOICES = ["zh-CN-YunyangNeural", "zh-CN-YunjianNeural", "zh-CN-YunyeNeural"];
 const TH_VOICES = ["th-TH-NiwatNeural", "th-TH-PremwadeeNeural", "th-TH-AcharaNeural"];
 
 async function pickVoice(candidates: string[]): Promise<string> {
@@ -39,40 +38,32 @@ async function edgeSynth(voice: string, text: string, format: OUTPUT_FORMAT): Pr
   return Buffer.concat(chunks);
 }
 
-async function iappSynth(key: string, text: string): Promise<Buffer> {
-  const response = await fetch("https://api.iapp.co.th/v3/store/audio/tts", {
-    method: "POST",
-    headers: { apikey: key, "Content-Type": "application/json" },
-    body: JSON.stringify({ text, speed: 0.95 }),
-  });
-  if (!response.ok) throw new Error(`iApp TTS returned ${response.status}`);
-  const pcm = new Uint8Array(await response.arrayBuffer());
-  return Buffer.from(wrapPcmAsWav(pcm, 24000));
-}
-
 async function main() {
-  await mkdir(OUT_ZH, { recursive: true });
-  await mkdir(OUT_TH, { recursive: true });
+  const zhOnly = process.argv.includes("--zh-only");
+  const thOnly = process.argv.includes("--th-only");
+  if (!thOnly) await mkdir(OUT_ZH, { recursive: true });
+  if (!zhOnly) await mkdir(OUT_TH, { recursive: true });
 
-  const zhVoice = await pickVoice(ZH_VOICES);
-  console.log(`Mandarin voice: ${zhVoice}`);
-  for (const word of CURRICULUM) {
-    const audio = await edgeSynth(zhVoice, word.hanzi, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
-    await writeFile(path.join(OUT_ZH, `${word.id}.mp3`), audio);
-    console.log(`  zh/${word.id}.mp3  ${word.hanzi} (${word.pinyin})  ${audio.length}B`);
+  if (!thOnly) {
+    const zhVoice = await pickVoice(ZH_VOICES);
+    console.log(`Mandarin voice: ${zhVoice}`);
+    for (const word of CURRICULUM) {
+      const audio = await edgeSynth(zhVoice, word.hanzi, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+      await writeFile(path.join(OUT_ZH, `${word.id}.mp3`), audio);
+      console.log(`  zh/${word.id}.mp3  ${word.hanzi} (${word.pinyin})  ${audio.length}B`);
+    }
   }
 
-  const key = process.env.IAPP_API_KEY;
-  const thVoice = key ? null : await pickVoice(TH_VOICES);
-  console.log(`Thai voice: ${key ? "iApp Kaitom v3 (male)" : `${thVoice} (male stand-in)`}`);
+  if (zhOnly) return;
+
+  // Always bake Thai with Niwat (male). iApp at runtime is a fallback only.
+  const thVoice = await pickVoice(TH_VOICES);
+  console.log(`Thai voice: ${thVoice}`);
 
   for (const line of allPregeneratedLines()) {
-    const audio = key
-      ? await iappSynth(key, line.text)
-      : await edgeSynth(thVoice!, line.text, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
-    const file = `${line.id}.${key ? "wav" : "mp3"}`;
-    await writeFile(path.join(OUT_TH, file), audio);
-    console.log(`  th/${file}  ${audio.length}B`);
+    const audio = await edgeSynth(thVoice, line.text, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+    await writeFile(path.join(OUT_TH, `${line.id}.mp3`), audio);
+    console.log(`  th/${line.id}.mp3  ${audio.length}B`);
   }
 }
 
