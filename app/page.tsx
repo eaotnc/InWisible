@@ -322,7 +322,7 @@ export default function Home() {
 
       {stage === "intro" ? (
         <button className={styles.primary} onClick={start} disabled={busy}>
-          {busy ? "ทุยกำลังตื่น…" : "เริ่มเล่นกับพี่ทุย"}
+          {busy ? "พี่ทุยตุ้ยกำลังตื่น…" : "เริ่มเล่นกับพี่ทุยตุ้ย"}
         </button>
       ) : null}
 
@@ -338,7 +338,7 @@ export default function Home() {
 
           {heard ? (
             <p className={styles.heard} data-testid="heard">
-              ทุยได้ยินว่า “{heard}”
+              พี่ทุยตุ้ยได้ยินว่า “{heard}”
               {verdict === "close" ? " — เกือบแล้ว!" : ""}
             </p>
           ) : null}
@@ -355,7 +355,7 @@ export default function Home() {
               </button>
             ) : (
               <button className={styles.mic} onClick={startListening} disabled={!idle}>
-                {phase === "judging" ? "ทุยกำลังฟัง…" : "กดแล้วพูดเลย"}
+                {phase === "judging" ? "พี่ทุยตุ้ยกำลังฟัง…" : "กดแล้วพูดเลย"}
               </button>
             )}
 
@@ -369,7 +369,7 @@ export default function Home() {
       {stage === "summary" ? (
         <div className={styles.summary}>
           <p className={styles.summaryLine}>
-            วันนี้หลานสอนทุยได้ {stars} จาก {round.length} คำ
+            วันนี้หลานสอนพี่ทุยตุ้ยได้ {stars} จาก {round.length} คำ
           </p>
           <button className={styles.primary} onClick={start}>
             เล่นอีกรอบ

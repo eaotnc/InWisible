@@ -6,8 +6,8 @@
  *
  * Mandarin always comes from Microsoft Edge's free voices — no key, and the
  * files are committed so the demo cannot be broken by conference wifi.
- * Thai uses the Kaitom voice when `IAPP_API_KEY` is set and falls back to an
- * Edge Thai voice so the app is usable before any key exists.
+ * Thai uses the Kaitom (male) voice when `IAPP_API_KEY` is set and falls back to
+ * Edge's male Thai voice (Niwat) so the app is usable before any key exists.
  */
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -19,8 +19,8 @@ import { wrapPcmAsWav } from "../app/lib/wav";
 const OUT_ZH = path.join(process.cwd(), "public", "audio", "zh");
 const OUT_TH = path.join(process.cwd(), "public", "audio", "th");
 
-const ZH_VOICES = ["zh-CN-XiaoshuangNeural", "zh-CN-XiaoyiNeural", "zh-CN-XiaoxiaoNeural"];
-const TH_VOICES = ["th-TH-PremwadeeNeural", "th-TH-AcharaNeural", "th-TH-NiwatNeural"];
+const ZH_VOICES = ["zh-CN-YunxiNeural", "zh-CN-YunyangNeural", "zh-CN-YunjianNeural"];
+const TH_VOICES = ["th-TH-NiwatNeural", "th-TH-PremwadeeNeural", "th-TH-AcharaNeural"];
 
 async function pickVoice(candidates: string[]): Promise<string> {
   const available = await new MsEdgeTTS().getVoices();
@@ -64,7 +64,7 @@ async function main() {
 
   const key = process.env.IAPP_API_KEY;
   const thVoice = key ? null : await pickVoice(TH_VOICES);
-  console.log(`Thai voice: ${key ? "iApp Kaitom v3" : `${thVoice} (stand-in, set IAPP_API_KEY for Kaitom)`}`);
+  console.log(`Thai voice: ${key ? "iApp Kaitom v3 (male)" : `${thVoice} (male stand-in)`}`);
 
   for (const line of allPregeneratedLines()) {
     const audio = key

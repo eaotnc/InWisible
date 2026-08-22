@@ -1,6 +1,7 @@
 "use client";
 
 import { encodeWav, float32ToInt16 } from "./wav";
+import { pickMaleVoice } from "./speechVoices";
 import type { Line } from "./thuiLines";
 
 const RECORDER_WORKLET = `
@@ -132,6 +133,8 @@ export class AudioEngine {
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.lang = "th-TH";
       utterance.rate = 0.95;
+      const male = pickMaleVoice("th-TH");
+      if (male) utterance.voice = male;
       const stop = () => {
         this.syntheticUntil = 0;
         resolve();

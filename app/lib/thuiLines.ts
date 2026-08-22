@@ -5,7 +5,7 @@ import type { MatchLevel } from "./match";
 export type Line = { id: string; text: string };
 
 /**
- * Every line the cow can fall back to has a stable id so `scripts/generate-audio.ts`
+ * Every line the cow can fall back to has a stable id so `scripts/generate-audio.mjs`
  * can render it ahead of time. Those recordings cover two jobs: filling the gap while
  * the language model thinks, and keeping the cow talking if iApp TTS is unavailable.
  *
@@ -13,10 +13,10 @@ export type Line = { id: string; text: string };
  */
 const REACTIONS: Record<MatchLevel, string[]> = {
   correct: [
-    "โอ้โห เก่งมากเลยหลาน ทุยจำได้แล้ว",
-    "ใช่เลย หลานเก่งกว่าทุยอีกนะเนี่ย",
-    "ถูกต้องเลย ขอบคุณที่สอนทุยนะ",
-    "เยี่ยมไปเลย ทุยจดไว้ในสมองแล้ว",
+    "โอ้โห เก่งมากเลยหลาน พี่ทุยตุ้ยจำได้แล้ว",
+    "ใช่เลย หลานเก่งกว่าพี่อีกนะเนี่ย",
+    "ถูกต้องเลย ขอบคุณที่สอนพี่นะ",
+    "เยี่ยมไปเลย พี่จดไว้ในสมองแล้ว",
   ],
   close: [
     "เกือบแล้ว เสียงสูงต่ำยังไม่ตรง ลองฟังเพื่อนจีนอีกทีนะ",
@@ -25,35 +25,35 @@ const REACTIONS: Record<MatchLevel, string[]> = {
   ],
   miss: [
     "เอ๊ะ ยังไม่ใช่แฮะ ไม่เป็นไร มาฟังพร้อมกันนะ",
-    "อุ๊ย ทุยว่ายังไม่ถูกนะ ลองใหม่ด้วยกัน",
-    "ไม่เป็นไรเลย ทุยก็ลืมเหมือนกัน ฟังนี่นะ",
+    "อุ๊ย พี่ว่ายังไม่ถูกนะ ลองใหม่ด้วยกัน",
+    "ไม่เป็นไรเลย พี่ก็ลืมเหมือนกัน ฟังนี่นะ",
   ],
   silent: [
-    "หลานอยู่ไหม ทุยไม่ได้ยินอะไรเลย",
+    "หลานอยู่ไหม พี่ไม่ได้ยินอะไรเลย",
     "เงียบจัง กดปุ่มแล้วพูดดัง ๆ ใส่ไมค์นะ",
   ],
 };
 
 export const FILLERS: Line[] = [
   { id: "filler-1", text: "อืมม เดี๋ยวนะ" },
-  { id: "filler-2", text: "ขอทุยคิดแป๊บ" },
+  { id: "filler-2", text: "ขอพี่คิดแป๊บ" },
   { id: "filler-3", text: "อือออ" },
 ];
 
 export const GREETING: Line = {
   id: "greet",
-  text: "หวัดดีหลาน ทุยเองนะ วันนี้มาช่วยทุยจำคำภาษาจีนหน่อยได้ไหม",
+  text: "หวัดดีหลาน พี่ทุยตุ้ยเองนะ วันนี้มาช่วยพี่จำคำภาษาจีนหน่อยได้ไหม",
 };
 
 export const SUMMARY: Line = {
   id: "summary",
-  text: "วันนี้หลานสอนทุยเยอะมากเลย ขอบคุณนะ",
+  text: "วันนี้หลานสอนพี่ทุยตุ้ยเยอะมากเลย ขอบคุณนะ",
 };
 
 export function askLine(word: Word): Line {
   return {
     id: `ask-${word.id}`,
-    text: `แล้วคำว่า ${word.thai} เนี่ย ภาษาจีนพูดว่าอะไรนะ ทุยลืมสนิทเลย`,
+    text: `แล้วคำว่า ${word.thai} เนี่ย ภาษาจีนพูดว่าอะไรนะ พี่ลืมสนิทเลย`,
   };
 }
 
