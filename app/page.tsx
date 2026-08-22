@@ -8,15 +8,15 @@ import { BrowserAsrSession, browserAsrSupported } from "./lib/browserAsr";
 import { CURRICULUM, WORDS_PER_ROUND, zhAudioUrl } from "./lib/curriculum";
 import type { Word } from "./lib/curriculum";
 import type { MatchLevel } from "./lib/match";
-import { GREETING, REPEAT_PROMPT, SUMMARY, askLine, reactionLine } from "./lib/nuiLines";
+import { GREETING, LAST_CHANCE, REPEAT_PROMPT, SUMMARY, askLine, reactionLine } from "./lib/nuiLines";
 import styles from "./page.module.css";
 
 type Stage = "intro" | "playing" | "summary";
 type Phase = "asking" | "waiting" | "listening" | "judging" | "reacting";
 type AsrTier = "server" | "browser" | "none";
 
-const MAX_ATTEMPTS = 2;
-const LISTEN_TIMEOUT_MS = 6000;
+const MAX_ATTEMPTS = 4;
+const LISTEN_TIMEOUT_MS = 12000;
 
 function pickRound(): Word[] {
   return [...CURRICULUM].sort(() => Math.random() - 0.5).slice(0, WORDS_PER_ROUND);
@@ -37,6 +37,7 @@ export default function Home() {
   const [asrTier, setAsrTier] = useState<AsrTier>("none");
   const [micLevel, setMicLevel] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [attempts, setAttempts] = useState(0);
 
   const engineRef = useRef<AudioEngine | null>(null);
   const asrRef = useRef<BrowserAsrSession | null>(null);
@@ -82,6 +83,7 @@ export default function Home() {
   const ask = useCallback(
     async (next: Word) => {
       attemptsRef.current = 0;
+      setAttempts(0);
       setRevealed(false);
       setVerdict(null);
       setHeard("");
@@ -170,7 +172,13 @@ export default function Home() {
       const canRetry =
         (level === "miss" || level === "silent") && attemptsRef.current < MAX_ATTEMPTS;
       if (canRetry) {
-        await say(REPEAT_PROMPT);
+        const lastTry = attemptsRef.current === MAX_ATTEMPTS - 1;
+        if (lastTry) {
+          setEmotion("confused");
+          await say(LAST_CHANCE);
+        } else {
+          await say(REPEAT_PROMPT);
+        }
         setPhase("waiting");
         setEmotion("idle");
         return;
@@ -197,12 +205,12 @@ export default function Home() {
       form.append("audio", engineRef.current!.stopRecording(), "answer.wav");
     } else {
       const transcript = (await asrRef.current?.stop()) ?? "";
-      // A recogniser that cannot start here never will; drop to practice mode
-      // rather than leaving the child talking to something that cannot hear.
       if (asrRef.current?.unusable) setAsrTier("none");
       asrRef.current = null;
       form.append("text", transcript);
     }
+
+    await engineRef.current?.finishListening();
 
     const result = await fetch("/api/listen", { method: "POST", body: form })
       .then((r) => (r.ok ? r.json() : null))
@@ -215,10 +223,13 @@ export default function Home() {
   const startListening = useCallback(async () => {
     if (!word) return;
     attemptsRef.current += 1;
+    setAttempts(attemptsRef.current);
     setHeard("");
     setVerdict(null);
     setPhase("listening");
     setEmotion("listening");
+
+    await engineRef.current?.prepareToListen(asrTier === "browser");
 
     if (asrTier === "server") {
       await engineRef.current?.startRecording();
@@ -226,9 +237,6 @@ export default function Home() {
       const session = new BrowserAsrSession();
       asrRef.current = session;
       session.start();
-      // A recogniser that reports audio-capture or not-allowed is dead on
-      // arrival. Abandon the attempt now instead of making the child wait out
-      // the whole listening window for a verdict that cannot come.
       void session.whenUnusable.then(() => {
         if (asrRef.current !== session) return;
         asrRef.current = null;
@@ -236,6 +244,7 @@ export default function Home() {
         setAsrTier("none");
         setPhase("waiting");
         setEmotion("idle");
+        void engineRef.current?.finishListening();
       });
     }
 
@@ -303,6 +312,19 @@ export default function Home() {
               </span>
             ))}
           </div>
+
+          {(() => {
+            const remaining = MAX_ATTEMPTS - attempts;
+            const lastChance = remaining <= 1;
+            return (
+              <p
+                className={`${styles.tries} ${lastChance ? styles.triesLast : ""}`}
+                data-testid="tries"
+              >
+                {lastChance ? "ครั้งสุดท้าย!" : `เหลือ ${remaining} ครั้ง`}
+              </p>
+            );
+          })()}
 
           {heard ? (
             <p className={styles.heard} data-testid="heard">

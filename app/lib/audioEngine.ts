@@ -62,7 +62,29 @@ export class AudioEngine {
   static async create(): Promise<AudioEngine> {
     const ctx = new AudioContext();
     if (ctx.state === "suspended") await ctx.resume();
-    return new AudioEngine(ctx);
+    const engine = new AudioEngine(ctx);
+    await engine.unlockMicrophone();
+    return engine;
+  }
+
+  /** Ask for mic permission, then release the device so SpeechRecognition can use it. */
+  async unlockMicrophone(): Promise<void> {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach((track) => track.stop());
+    } catch {
+      // Permission denied: the recogniser will surface that on first listen.
+    }
+  }
+
+  /** Free the speaker path so the browser recogniser can capture the mic. */
+  async prepareToListen(browserAsr: boolean): Promise<void> {
+    if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+    if (browserAsr && this.ctx.state === "running") await this.ctx.suspend();
+  }
+
+  async finishListening(): Promise<void> {
+    if (this.ctx.state === "suspended") await this.ctx.resume();
   }
 
   getMouthLevel = (): number => {

@@ -55,6 +55,11 @@ export const REPEAT_PROMPT: Line = {
   text: "พูดตามพี่ได้เลย",
 };
 
+export const LAST_CHANCE: Line = {
+  id: "last-chance",
+  text: "ครั้งสุดท้ายแล้วนะหลาน ฟังดี ๆ แล้วพูดตามพี่",
+};
+
 export function askLine(word: Word): Line {
   return {
     id: `teach-${word.id}`,
@@ -73,5 +78,13 @@ export function allPregeneratedLines(): Line[] {
   const reactions = Object.entries(REACTIONS).flatMap(([level, texts]) =>
     texts.map((text, i) => ({ id: `${level}-${i + 1}`, text })),
   );
-  return [GREETING, SUMMARY, REPEAT_PROMPT, ...FILLERS, ...reactions, ...CURRICULUM.map(askLine)];
+  return [
+    GREETING,
+    SUMMARY,
+    REPEAT_PROMPT,
+    LAST_CHANCE,
+    ...FILLERS,
+    ...reactions,
+    ...CURRICULUM.map(askLine),
+  ];
 }

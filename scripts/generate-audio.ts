@@ -60,7 +60,13 @@ async function main() {
   const thVoice = await pickVoice(TH_VOICES);
   console.log(`Thai voice: ${thVoice}`);
 
-  for (const line of allPregeneratedLines()) {
+  const only = process.argv.find((arg) => arg.startsWith("--only="))?.slice("--only=".length);
+  const lines = only
+    ? allPregeneratedLines().filter((line) => line.id === only)
+    : allPregeneratedLines();
+  if (only && lines.length === 0) throw new Error(`No line with id ${only}`);
+
+  for (const line of lines) {
     const audio = await edgeSynth(thVoice, line.text, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
     await writeFile(path.join(OUT_TH, `${line.id}.mp3`), audio);
     console.log(`  th/${line.id}.mp3  ${audio.length}B`);
