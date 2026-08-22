@@ -41,14 +41,23 @@ export class BrowserAsrSession {
   private recognition: Recognition | null = null;
   private transcript = "";
   private finished: Promise<string> | null = null;
+  private declareUnusable!: () => void;
 
   /** True once the browser has told us this recogniser cannot work at all. */
   unusable = false;
 
+  /** Resolves only if the recogniser turns out to be unusable on this machine. */
+  readonly whenUnusable = new Promise<void>((resolve) => {
+    this.declareUnusable = () => {
+      this.unusable = true;
+      resolve();
+    };
+  });
+
   start(): void {
     const Ctor = constructor();
     if (!Ctor) {
-      this.unusable = true;
+      this.declareUnusable();
       return;
     }
 
@@ -69,7 +78,7 @@ export class BrowserAsrSession {
         this.transcript = text;
       };
       recognition.onerror = (event) => {
-        if (FATAL_ERRORS.has(event.error ?? "")) this.unusable = true;
+        if (FATAL_ERRORS.has(event.error ?? "")) this.declareUnusable();
         resolve(this.transcript);
       };
       recognition.onend = () => resolve(this.transcript);
@@ -78,7 +87,7 @@ export class BrowserAsrSession {
     try {
       recognition.start();
     } catch {
-      this.unusable = true;
+      this.declareUnusable();
     }
   }
 
