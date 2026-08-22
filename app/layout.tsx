@@ -1,27 +1,27 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Noto_Sans_Thai } from "next/font/google";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+const notoThai = Noto_Sans_Thai({
+  variable: "--font-thai",
+  subsets: ["thai", "latin"],
+  weight: ["400", "700", "800", "900"],
 });
 
 export const metadata: Metadata = {
-  title: "InWisible",
-  description: "Hide secret messages inside ordinary-looking text using invisible characters.",
+  title: "วัวนุ้ย — เพื่อนร่วมเรียนภาษาจีน",
+  description: "วัวขี้ลืมที่ชวนหลานสอนคำภาษาจีนให้ ผ่านไมโครโฟนในเบราว์เซอร์",
+};
+
+export const viewport: Viewport = {
+  themeColor: "#ffd76b",
 };
 
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`}>
+    <html lang="th" className={notoThai.variable}>
       <body>{children}</body>
     </html>
   );

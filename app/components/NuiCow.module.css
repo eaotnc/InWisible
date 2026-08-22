@@ -1,0 +1,188 @@
+.cow {
+  width: 100%;
+  max-width: 320px;
+  height: auto;
+  overflow: visible;
+}
+
+.shadow {
+  fill: rgb(0 0 0 / 12%);
+}
+
+.bob {
+  transform-origin: 130px 200px;
+  animation: bob 3.4s ease-in-out infinite;
+}
+
+@keyframes bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-0.6deg);
+  }
+  50% {
+    transform: translateY(-7px) rotate(0.8deg);
+  }
+}
+
+.head {
+  fill: #fdf3e3;
+  stroke: #2f2318;
+  stroke-width: 5;
+}
+
+.spot {
+  fill: #43301f;
+  opacity: 0.9;
+}
+
+.hornLeft,
+.hornRight {
+  fill: #d9c39a;
+  stroke: #2f2318;
+  stroke-width: 4;
+}
+
+.earLeft,
+.earRight {
+  fill: #f0d9c0;
+  stroke: #2f2318;
+  stroke-width: 4;
+}
+
+.earLeft {
+  transform-origin: 62px 112px;
+  animation: twitch 5s ease-in-out infinite;
+}
+
+@keyframes twitch {
+  0%,
+  88%,
+  100% {
+    transform: rotate(0deg);
+  }
+  92% {
+    transform: rotate(-13deg);
+  }
+}
+
+.eyeWhiteLeft,
+.eyeWhiteRight {
+  fill: #fff;
+  stroke: #2f2318;
+  stroke-width: 4;
+}
+
+.pupilLeft,
+.pupilRight {
+  fill: #1d150e;
+  transition: transform 220ms ease;
+}
+
+.glint {
+  fill: #fff;
+  opacity: 0.95;
+}
+
+.browLeft,
+.browRight {
+  stroke: #2f2318;
+  stroke-width: 6;
+  stroke-linecap: round;
+  fill: none;
+  transition: transform 220ms ease;
+}
+
+.snout {
+  fill: #f6c9c2;
+  stroke: #2f2318;
+  stroke-width: 5;
+}
+
+.nostrilLeft,
+.nostrilRight {
+  fill: #3d2b1f;
+}
+
+.mouth {
+  fill: #5c2b2b;
+  stroke: #2f2318;
+  stroke-width: 3;
+}
+
+.tongue {
+  fill: #e8737f;
+  opacity: 0;
+  transition: opacity 90ms linear;
+}
+
+.toothLeft,
+.toothRight {
+  fill: #fffdf5;
+  stroke: #2f2318;
+  stroke-width: 2.5;
+}
+
+.blushLeft,
+.blushRight {
+  fill: #f08a94;
+  opacity: 0;
+  transition: opacity 260ms ease;
+}
+
+/* Emotions */
+
+.listening .earLeft {
+  transform: rotate(-22deg);
+  transform-origin: 62px 112px;
+  animation: none;
+}
+
+.listening .pupilLeft,
+.listening .pupilRight {
+  transform: translateY(-3px);
+}
+
+.thinking .pupilLeft {
+  transform: translate(-7px, -9px);
+}
+
+.thinking .pupilRight {
+  transform: translate(-4px, -7px);
+}
+
+.thinking .browRight {
+  transform: translateY(-9px) rotate(-9deg);
+  transform-origin: 171px 77px;
+}
+
+.happy .browLeft {
+  transform: translateY(-7px) rotate(-7deg);
+  transform-origin: 97px 71px;
+}
+
+.happy .browRight {
+  transform: translateY(-7px) rotate(7deg);
+  transform-origin: 171px 77px;
+}
+
+.happy .blushLeft,
+.happy .blushRight {
+  opacity: 0.55;
+}
+
+.happy .bob {
+  animation-duration: 1.1s;
+}
+
+.confused .browLeft {
+  transform: translateY(-10px) rotate(11deg);
+  transform-origin: 97px 71px;
+}
+
+.confused .pupilLeft {
+  transform: translate(6px, 4px);
+}
+
+.confused .pupilRight {
+  transform: translate(-5px, -4px);
+}
