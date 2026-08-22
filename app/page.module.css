@@ -1,4 +1,6 @@
 .main {
+  position: relative;
+  z-index: 1;
   min-height: 100dvh;
   margin: 0 auto;
   padding: 24px 20px 40px;
@@ -8,6 +10,11 @@
   align-items: center;
   gap: 18px;
   text-align: center;
+}
+
+.main > *:not(:first-child) {
+  position: relative;
+  z-index: 1;
 }
 
 .header {
@@ -22,12 +29,14 @@
   font-weight: 900;
   letter-spacing: -0.02em;
   color: var(--ink);
+  text-shadow: 0 1px 0 rgb(255 255 255 / 55%);
 }
 
 .subtitle {
   margin: 0;
   font-size: 0.95rem;
   color: var(--ink-soft);
+  text-shadow: 0 1px 0 rgb(255 255 255 / 45%);
 }
 
 .stage {
@@ -287,5 +296,7 @@
   margin-top: auto;
   padding-top: 20px;
   font-size: 0.8rem;
-  color: var(--ink-faint);
+  font-weight: 700;
+  color: #2f5a22;
+  text-shadow: 0 1px 0 rgb(255 255 255 / 35%);
 }

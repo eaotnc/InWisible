@@ -1,0 +1,413 @@
+.scene {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    #6eb6ef 0%,
+    #a8d4f5 28%,
+    #d5e9b8 58%,
+    #6a9a3c 78%,
+    #3f6f20 100%
+  );
+}
+
+.sky {
+  position: absolute;
+  inset: 0 0 40% 0;
+  background:
+    radial-gradient(ellipse 90% 55% at 50% 100%, rgb(255 255 255 / 28%), transparent 72%),
+    linear-gradient(180deg, #5aa6e4 0%, #9ecceb 60%, transparent 100%);
+}
+
+.sun {
+  position: absolute;
+  top: 6%;
+  right: 11%;
+  width: min(12vw, 78px);
+  height: min(12vw, 78px);
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 32%, #fff8d0, #ffd66a 48%, #e8a018 100%);
+  box-shadow: 0 0 0 8px rgb(255 210 80 / 16%), 0 0 36px rgb(255 190 50 / 28%);
+  animation: sunPulse 7s ease-in-out infinite;
+}
+
+.cloud {
+  position: absolute;
+  top: 11%;
+  width: 110px;
+  height: 36px;
+  border-radius: 40px;
+  background: rgb(255 255 255 / 88%);
+  filter: blur(0.2px);
+  animation: drift 50s linear infinite;
+}
+
+.cloud::before,
+.cloud::after {
+  content: "";
+  position: absolute;
+  background: inherit;
+  border-radius: 50%;
+}
+
+.cloud::before {
+  width: 42px;
+  height: 42px;
+  top: -18px;
+  left: 18px;
+}
+
+.cloud::after {
+  width: 56px;
+  height: 52px;
+  top: -24px;
+  left: 42px;
+}
+
+.cloud[data-cloud="a"] {
+  left: -120px;
+  animation-duration: 52s;
+}
+
+.cloud[data-cloud="b"] {
+  top: 18%;
+  left: -160px;
+  width: 84px;
+  height: 28px;
+  opacity: 0.72;
+  animation-duration: 68s;
+  animation-delay: -20s;
+}
+
+.cloud[data-cloud="c"] {
+  top: 8%;
+  left: -180px;
+  width: 70px;
+  height: 24px;
+  opacity: 0.55;
+  animation-duration: 78s;
+  animation-delay: -40s;
+}
+
+.hills {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: min(58vh, 480px);
+}
+
+.grassField {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 72px;
+}
+
+.blade {
+  position: absolute;
+  border-radius: 40% 40% 2px 2px / 60% 60% 2px 2px;
+  background: linear-gradient(180deg, #8fd35a 0%, #4a8f28 55%, #2f5f18 100%);
+  transform-origin: bottom center;
+  animation: sway 3.2s ease-in-out infinite;
+  box-shadow: inset -1px 0 0 rgb(0 0 0 / 12%);
+}
+
+.lizardTrack {
+  position: absolute;
+  left: 0;
+  height: var(--size, 80px);
+  animation: stroll var(--duration, 30s) linear infinite;
+  animation-delay: var(--delay, 0s);
+}
+
+.reverse {
+  animation-name: strollReverse;
+}
+
+.lizard {
+  width: var(--size, 80px);
+  height: auto;
+  overflow: visible;
+  filter: drop-shadow(0 2px 1px rgb(0 0 0 / 28%));
+}
+
+.lizardBody {
+  transform-origin: 80px 30px;
+  animation: lizardBob 0.42s ease-in-out infinite;
+}
+
+.torso,
+.head,
+.neck {
+  stroke: rgb(20 40 12 / 45%);
+  stroke-width: 1.1;
+}
+
+.belly,
+.jaw {
+  opacity: 0.92;
+}
+
+.dorsal {
+  fill: none;
+  stroke: rgb(20 40 12 / 35%);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+.scale {
+  fill: rgb(20 40 12 / 18%);
+}
+
+.eye {
+  fill: #1a1a14;
+}
+
+.eyeShine {
+  fill: #f4f4e8;
+}
+
+.nostril {
+  stroke: rgb(20 40 12 / 55%);
+  stroke-width: 1.2;
+  stroke-linecap: round;
+}
+
+.tailGroup {
+  transform-origin: 50px 28px;
+  animation: wag 0.84s ease-in-out infinite;
+}
+
+.tail {
+  fill: none;
+  stroke-width: 7.5;
+  stroke-linecap: round;
+}
+
+.tailRidge {
+  fill: none;
+  stroke: rgb(20 40 12 / 28%);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+
+.leg path {
+  fill: none;
+  stroke: rgb(30 50 18 / 80%);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.leg {
+  transform-box: fill-box;
+  transform-origin: top center;
+}
+
+.legBack,
+.legFront {
+  animation: step 0.42s ease-in-out infinite;
+}
+
+.legBackAlt,
+.legFrontAlt {
+  animation: step 0.42s ease-in-out infinite;
+  animation-delay: -0.21s;
+}
+
+.toes {
+  stroke-width: 1.5 !important;
+}
+
+/* Species tones */
+.lizard[data-tone="emerald"] .skinLight {
+  stop-color: #7ec85a;
+}
+.lizard[data-tone="emerald"] .skinMid {
+  stop-color: #4fa037;
+}
+.lizard[data-tone="emerald"] .skinDark {
+  stop-color: #2f6a22;
+}
+.lizard[data-tone="emerald"] .bellyLight {
+  stop-color: #d7e89a;
+}
+.lizard[data-tone="emerald"] .bellyDark {
+  stop-color: #b8c86e;
+}
+
+.lizard[data-tone="olive"] .skinLight {
+  stop-color: #8aa24a;
+}
+.lizard[data-tone="olive"] .skinMid {
+  stop-color: #5f7530;
+}
+.lizard[data-tone="olive"] .skinDark {
+  stop-color: #3a4a1c;
+}
+.lizard[data-tone="olive"] .bellyLight {
+  stop-color: #d5d4a0;
+}
+.lizard[data-tone="olive"] .bellyDark {
+  stop-color: #b0ae72;
+}
+
+.lizard[data-tone="sand"] .skinLight {
+  stop-color: #c4a46a;
+}
+.lizard[data-tone="sand"] .skinMid {
+  stop-color: #9a7844;
+}
+.lizard[data-tone="sand"] .skinDark {
+  stop-color: #6a502c;
+}
+.lizard[data-tone="sand"] .bellyLight {
+  stop-color: #ead9b0;
+}
+.lizard[data-tone="sand"] .bellyDark {
+  stop-color: #cdb888;
+}
+
+.lizard[data-tone="moss"] .skinLight {
+  stop-color: #6a9a55;
+}
+.lizard[data-tone="moss"] .skinMid {
+  stop-color: #457038;
+}
+.lizard[data-tone="moss"] .skinDark {
+  stop-color: #2a4822;
+}
+.lizard[data-tone="moss"] .bellyLight {
+  stop-color: #c8d6a0;
+}
+.lizard[data-tone="moss"] .bellyDark {
+  stop-color: #9fb068;
+}
+
+@keyframes sunPulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.03);
+  }
+}
+
+@keyframes drift {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(calc(100vw + 240px));
+  }
+}
+
+@keyframes sway {
+  0%,
+  100% {
+    transform: rotate(-6deg) skewX(-2deg);
+  }
+  50% {
+    transform: rotate(9deg) skewX(2deg);
+  }
+}
+
+@keyframes stroll {
+  0% {
+    transform: translateX(-20vw) scaleX(1);
+  }
+  49% {
+    transform: translateX(95vw) scaleX(1);
+  }
+  50% {
+    transform: translateX(95vw) scaleX(-1);
+  }
+  99% {
+    transform: translateX(-20vw) scaleX(-1);
+  }
+  100% {
+    transform: translateX(-20vw) scaleX(1);
+  }
+}
+
+@keyframes strollReverse {
+  0% {
+    transform: translateX(95vw) scaleX(-1);
+  }
+  49% {
+    transform: translateX(-20vw) scaleX(-1);
+  }
+  50% {
+    transform: translateX(-20vw) scaleX(1);
+  }
+  99% {
+    transform: translateX(95vw) scaleX(1);
+  }
+  100% {
+    transform: translateX(95vw) scaleX(-1);
+  }
+}
+
+@keyframes lizardBob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-1.5deg);
+  }
+  50% {
+    transform: translateY(-2px) rotate(1.5deg);
+  }
+}
+
+@keyframes wag {
+  0%,
+  100% {
+    transform: rotate(-10deg);
+  }
+  50% {
+    transform: rotate(14deg);
+  }
+}
+
+@keyframes step {
+  0%,
+  100% {
+    transform: rotate(-16deg);
+  }
+  50% {
+    transform: rotate(18deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sun,
+  .cloud,
+  .blade,
+  .lizardTrack,
+  .lizardBody,
+  .tailGroup,
+  .legBack,
+  .legFront,
+  .legBackAlt,
+  .legFrontAlt {
+    animation: none;
+  }
+
+  .lizardTrack {
+    transform: translateX(18vw);
+  }
+
+  .lizardTrack:nth-child(odd) {
+    transform: translateX(42vw) scaleX(-1);
+  }
+
+  .lizardTrack:nth-child(3n) {
+    transform: translateX(68vw);
+  }
+}

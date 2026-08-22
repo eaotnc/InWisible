@@ -26,10 +26,7 @@ body {
   display: flex;
   flex-direction: column;
   color: var(--ink);
-  background:
-    radial-gradient(circle at 12% 8%, #fff3c9 0%, transparent 42%),
-    radial-gradient(circle at 88% 4%, #ffe4d1 0%, transparent 38%),
-    var(--background);
+  background: #9fd4ff;
   font-family: var(--font-thai), "Noto Sans Thai", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;

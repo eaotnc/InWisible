@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useRef, useState, useSyncExternalStore } from "react";
+import GrasslandBackground from "./components/GrasslandBackground";
 import SpeechBalloon from "./components/SpeechBalloon";
 import ThuiCow2D from "./components/ThuiCow2D";
 import ThuiCow3D from "./components/ThuiCow3D";
@@ -270,6 +271,7 @@ export default function Home() {
 
   return (
     <main className={styles.main}>
+      <GrasslandBackground />
       <header className={styles.header}>
         <h1 className={styles.title}>พี่ทุยตุ้ย</h1>
         <p className={styles.subtitle}>เพื่อนร่วมเรียนภาษาจีนที่ขี้ลืมที่สุดในโลก</p>
