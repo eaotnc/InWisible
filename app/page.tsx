@@ -10,7 +10,7 @@ import { BrowserAsrSession, browserAsrSupported } from "./lib/browserAsr";
 import { CURRICULUM, WORDS_PER_ROUND, zhAudioUrl } from "./lib/curriculum";
 import type { Word } from "./lib/curriculum";
 import type { MatchLevel } from "./lib/match";
-import { GREETING, LAST_CHANCE, REPEAT_PROMPT, SUMMARY, askLine, reactionLine } from "./lib/nuiLines";
+import { GREETING, LAST_CHANCE, REPEAT_PROMPT, SUMMARY, askLine, reactionLine } from "./lib/thuiLines";
 import styles from "./page.module.css";
 
 type Stage = "intro" | "playing" | "summary";
