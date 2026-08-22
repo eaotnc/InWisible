@@ -1,5 +1,5 @@
 "use client";
-import { redirect } from "next/navigation";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import NuiCow from "./components/NuiCow";
 import type { Emotion } from "./components/NuiCow";
