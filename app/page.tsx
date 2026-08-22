@@ -7,44 +7,21 @@ import ThuiCow3D from "./components/ThuiCow3D";
 import type { Emotion } from "./components/ThuiCow3D";
 import { AudioEngine } from "./lib/audioEngine";
 import { BrowserAsrSession, browserAsrSupported } from "./lib/browserAsr";
-import {
-  CURRICULUM,
-  WORDS_PER_ROUND,
-  hasBundledWordAudio,
-  wordById,
-  zhAudioUrl,
-} from "./lib/curriculum";
+import { CURRICULUM, WORDS_PER_ROUND, zhAudioUrl } from "./lib/curriculum";
 import type { Word } from "./lib/curriculum";
-import type { MatchLevel, MatchReason } from "./lib/match";
-import { GREETING, SUMMARY, askLine, reactionLine } from "./lib/thuiLines";
+import type { MatchLevel } from "./lib/match";
+import { GREETING, LAST_CHANCE, REPEAT_PROMPT, SUMMARY, askLine, reactionLine } from "./lib/thuiLines";
 import styles from "./page.module.css";
 
 type Stage = "intro" | "playing" | "summary";
 type Phase = "asking" | "waiting" | "listening" | "judging" | "reacting";
 type AsrTier = "server" | "browser" | "none";
-type DebugAttempt = {
-  targetId: string;
-  expectedHanzi: string;
-  expectedPinyin: string;
-  heard: string;
-  heardPinyin: string;
-  verdict: MatchLevel;
-  score: number;
-  reason: MatchReason;
-  asrTier: AsrTier;
-};
 
-const MAX_ATTEMPTS = 2;
-const LISTEN_TIMEOUT_MS = 5000;
+const MAX_ATTEMPTS = 4;
+const LISTEN_TIMEOUT_MS = 12000;
 
-function pickRound(firstWordId?: string | null): Word[] {
-  const shuffled = [...CURRICULUM].sort(() => Math.random() - 0.5);
-  const firstWord = firstWordId ? wordById(firstWordId) : undefined;
-  if (!firstWord) return shuffled.slice(0, WORDS_PER_ROUND);
-  return [firstWord, ...shuffled.filter((word) => word.id !== firstWord.id)].slice(
-    0,
-    WORDS_PER_ROUND,
-  );
+function pickRound(): Word[] {
+  return [...CURRICULUM].sort(() => Math.random() - 0.5).slice(0, WORDS_PER_ROUND);
 }
 
 let webglSupport: boolean | null = null;
@@ -72,14 +49,12 @@ export default function Home() {
   const [verdict, setVerdict] = useState<MatchLevel | null>(null);
   const [revealed, setRevealed] = useState(false);
   const [stars, setStars] = useState(0);
-  const [points, setPoints] = useState(0);
   const [round, setRound] = useState<Word[]>([]);
   const [index, setIndex] = useState(0);
   const [asrTier, setAsrTier] = useState<AsrTier>("none");
   const [micLevel, setMicLevel] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [debugMode, setDebugMode] = useState(false);
-  const [debugAttempt, setDebugAttempt] = useState<DebugAttempt | null>(null);
+  const [attempts, setAttempts] = useState(0);
   const [celebrateToken, setCelebrateToken] = useState(0);
   const [cowReady, setCowReady] = useState(false);
   // Server-rendered as false so the 2D placeholder is what ships in the HTML.
@@ -116,19 +91,34 @@ export default function Home() {
     }
   }, []);
 
+  const playModel = useCallback(async (target?: Word) => {
+    const next = target ?? word;
+    if (!next) return;
+    setRevealed(true);
+    try {
+      await engineRef.current?.playUrl(zhAudioUrl(next));
+    } catch {
+      setCaption("ยังไม่มีไฟล์เสียงคำนี้ ลองรัน npm run gen:audio ก่อนนะ");
+    }
+  }, [word]);
+
   const ask = useCallback(
     async (next: Word) => {
       attemptsRef.current = 0;
+      setAttempts(0);
       setRevealed(false);
       setVerdict(null);
       setHeard("");
       setPhase("asking");
       setEmotion("thinking");
       await say(askLine(next));
+      setEmotion("listening");
+      await playModel(next);
+      await say(REPEAT_PROMPT);
       setEmotion("idle");
       setPhase("waiting");
     },
-    [say],
+    [playModel, say],
   );
 
   const start = useCallback(async () => {
@@ -139,18 +129,14 @@ export default function Home() {
 
       const config = await fetch("/api/config")
         .then((r) => r.json())
-        .catch(() => ({ serverAsr: false }));
+        .catch(() => ({ serverAsr: false, serverTts: false }));
+      if (!config.serverTts) engine.serverTtsAvailable = false;
       setAsrTier(config.serverAsr ? "server" : browserAsrSupported() ? "browser" : "none");
 
-      const params = new URLSearchParams(window.location.search);
-      const requestedWord = params.get("word");
-      setDebugMode(params.get("debug") === "1");
-      setDebugAttempt(null);
-      const next = pickRound(requestedWord);
+      const next = pickRound();
       setRound(next);
       setIndex(0);
       setStars(0);
-      setPoints(0);
       setStage("playing");
       await say(GREETING);
       await ask(next[0]);
@@ -172,29 +158,14 @@ export default function Home() {
     await ask(round[nextIndex]);
   }, [ask, index, round, say]);
 
-  const playModel = useCallback(async () => {
-    if (!word) return;
-    setRevealed(true);
-    if (!hasBundledWordAudio(word)) {
-      setCaption("คำนี้ยังรอทีมงานตรวจไฟล์เสียงต้นแบบอยู่นะ");
-      return;
-    }
-    try {
-      await engineRef.current?.playUrl(zhAudioUrl(word));
-    } catch {
-      setCaption("ยังไม่มีไฟล์เสียงคำนี้ ลองรัน npm run gen:audio ก่อนนะ");
-    }
-  }, [word]);
-
   const judge = useCallback(
-    async (level: MatchLevel, score: number) => {
+    async (level: MatchLevel) => {
       setVerdict(level);
       setPhase("reacting");
       setEmotion(level === "correct" ? "happy" : level === "close" ? "thinking" : "confused");
 
       if (level === "correct" || level === "close") {
         setStars((value) => value + 1);
-        setPoints((value) => value + score);
         setRevealed(true);
       }
       // A correct answer is celebrated by hearing the word; every other outcome
@@ -210,6 +181,7 @@ export default function Home() {
         body: JSON.stringify({
           level,
           wordId: word.id,
+          preferBank: engineRef.current?.serverTtsAvailable === false,
         }),
       })
         .then((r) => r.json())
@@ -226,6 +198,13 @@ export default function Home() {
       const canRetry =
         (level === "miss" || level === "silent") && attemptsRef.current < MAX_ATTEMPTS;
       if (canRetry) {
+        const lastTry = attemptsRef.current === MAX_ATTEMPTS - 1;
+        if (lastTry) {
+          setEmotion("confused");
+          await say(LAST_CHANCE);
+        } else {
+          await say(REPEAT_PROMPT);
+        }
         setPhase("waiting");
         setEmotion("idle");
         return;
@@ -257,35 +236,26 @@ export default function Home() {
       form.append("text", transcript);
     }
 
+    await engineRef.current?.finishListening();
+
     const result = await fetch("/api/listen", { method: "POST", body: form })
       .then((r) => (r.ok ? r.json() : null))
       .catch(() => null);
 
-    const nextVerdict = (result?.level as MatchLevel) ?? "silent";
-    const nextScore = typeof result?.score === "number" ? result.score : 0;
-    const nextHeard = result?.heard ?? "";
-    setHeard(nextHeard);
-    setDebugAttempt({
-      targetId: word.id,
-      expectedHanzi: word.hanzi,
-      expectedPinyin: word.pinyin,
-      heard: nextHeard,
-      heardPinyin: result?.heardPinyin ?? "",
-      verdict: nextVerdict,
-      score: nextScore,
-      reason: result?.reason ?? "empty",
-      asrTier,
-    });
-    await judge(nextVerdict, nextScore);
+    setHeard(result?.heard ?? "");
+    await judge((result?.level as MatchLevel) ?? "silent");
   }, [asrTier, judge, word]);
 
   const startListening = useCallback(async () => {
     if (!word) return;
     attemptsRef.current += 1;
+    setAttempts(attemptsRef.current);
     setHeard("");
     setVerdict(null);
     setPhase("listening");
     setEmotion("listening");
+
+    await engineRef.current?.prepareToListen(asrTier === "browser");
 
     if (asrTier === "server") {
       await engineRef.current?.startRecording();
@@ -293,9 +263,6 @@ export default function Home() {
       const session = new BrowserAsrSession();
       asrRef.current = session;
       session.start();
-      // A recogniser that reports audio-capture or not-allowed is dead on
-      // arrival. Abandon the attempt now instead of making the child wait out
-      // the whole listening window for a verdict that cannot come.
       void session.whenUnusable.then(() => {
         if (asrRef.current !== session) return;
         asrRef.current = null;
@@ -303,6 +270,7 @@ export default function Home() {
         setAsrTier("none");
         setPhase("waiting");
         setEmotion("idle");
+        void engineRef.current?.finishListening();
       });
     }
 
@@ -383,52 +351,25 @@ export default function Home() {
               </span>
             ))}
           </div>
-          <p className={styles.points} data-testid="points">
-            คะแนน {points} / {round.length * 100}
-          </p>
+
+          {(() => {
+            const remaining = MAX_ATTEMPTS - attempts;
+            const lastChance = remaining <= 1;
+            return (
+              <p
+                className={`${styles.tries} ${lastChance ? styles.triesLast : ""}`}
+                data-testid="tries"
+              >
+                {lastChance ? "ครั้งสุดท้าย!" : `เหลือ ${remaining} ครั้ง`}
+              </p>
+            );
+          })()}
 
           {heard ? (
             <p className={styles.heard} data-testid="heard">
               พี่ทุยตุ้ยได้ยินว่า “{heard}”
               {verdict === "close" ? " — เกือบแล้ว!" : ""}
             </p>
-          ) : null}
-
-          {debugMode && word ? (
-            <section className={styles.debugPanel} data-testid="score-debug">
-              <div className={styles.debugHeader}>
-                <strong>Score debug</strong>
-                <code>{phase}</code>
-              </div>
-              <dl className={styles.debugGrid}>
-                <dt>Current target</dt>
-                <dd>
-                  <code>{word.id}</code> · {word.hanzi} · {word.pinyin}
-                </dd>
-                <dt>ASR tier</dt>
-                <dd>{debugAttempt?.asrTier ?? asrTier}</dd>
-                <dt>Last target</dt>
-                <dd>
-                  {debugAttempt
-                    ? `${debugAttempt.expectedHanzi} · ${debugAttempt.expectedPinyin}`
-                    : "—"}
-                </dd>
-                <dt>ASR transcript</dt>
-                <dd>{debugAttempt?.heard || "—"}</dd>
-                <dt>Input pinyin</dt>
-                <dd>{debugAttempt?.heardPinyin || "—"}</dd>
-                <dt>Score</dt>
-                <dd>
-                  <strong data-score={debugAttempt?.verdict ?? "pending"}>
-                    {debugAttempt ? `${debugAttempt.score} / 100` : "pending"}
-                  </strong>
-                </dd>
-                <dt>Verdict</dt>
-                <dd>{debugAttempt?.verdict ?? "—"}</dd>
-                <dt>Match reason</dt>
-                <dd>{debugAttempt?.reason ?? "—"}</dd>
-              </dl>
-            </section>
           ) : null}
 
           <div className={styles.controls}>
@@ -443,12 +384,12 @@ export default function Home() {
               </button>
             ) : (
               <button className={styles.mic} onClick={startListening} disabled={!idle}>
-                {phase === "judging" ? "พี่ทุยตุ้ยกำลังฟัง…" : "กดแล้วพูดเลย"}
+                {phase === "judging" ? "พี่ทุยตุ้ยกำลังฟัง…" : "กดแล้วพูดตาม"}
               </button>
             )}
 
-            <button className={styles.secondary} onClick={playModel} disabled={!idle}>
-              ฟังเพื่อนจีน
+            <button className={styles.secondary} onClick={() => void playModel()} disabled={!idle}>
+              ฟังอีกครั้ง
             </button>
           </div>
         </>
@@ -458,9 +399,6 @@ export default function Home() {
         <div className={styles.summary}>
           <p className={styles.summaryLine}>
             วันนี้หลานสอนพี่ทุยตุ้ยได้ {stars} จาก {round.length} คำ
-          </p>
-          <p className={styles.summaryLine}>
-            คะแนนรวม {points} จาก {round.length * 100}
           </p>
           <button className={styles.primary} onClick={start}>
             เล่นอีกรอบ

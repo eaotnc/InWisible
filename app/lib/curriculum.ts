@@ -244,5 +244,5 @@ export function hasBundledWordAudio(word: Word): boolean {
 }
 
 export function zhAudioUrl(word: Word): string {
-  return `/audio/zh/${word.id}.mp3`;
+  return `/audio/zh/${word.id}.mp3?v=yunyang`;
 }

@@ -50,10 +50,20 @@ export const SUMMARY: Line = {
   text: "วันนี้หลานสอนพี่ทุยตุ้ยเยอะมากเลย ขอบคุณนะ",
 };
 
+export const REPEAT_PROMPT: Line = {
+  id: "repeat-prompt",
+  text: "พูดตามพี่ได้เลย",
+};
+
+export const LAST_CHANCE: Line = {
+  id: "last-chance",
+  text: "ครั้งสุดท้ายแล้วนะหลาน ฟังดี ๆ แล้วพูดตามพี่",
+};
+
 export function askLine(word: Word): Line {
   return {
-    id: `ask-${word.id}`,
-    text: `แล้วคำว่า ${word.thai} เนี่ย ภาษาจีนพูดว่าอะไรนะ พี่ลืมสนิทเลย`,
+    id: `teach-${word.id}`,
+    text: `ฟังนะหลาน คำว่า ${word.thai} ภาษาจีนเสียงแบบนี้`,
   };
 }
 
@@ -82,5 +92,13 @@ export function allPregeneratedLines(): Line[] {
   const reactions = (Object.keys(REACTIONS) as MatchLevel[]).flatMap((level) =>
     reactionLines(level),
   );
-  return [GREETING, SUMMARY, ...FILLERS, ...reactions, ...CURRICULUM.map(askLine)];
+  return [
+    GREETING,
+    SUMMARY,
+    REPEAT_PROMPT,
+    LAST_CHANCE,
+    ...FILLERS,
+    ...reactions,
+    ...CURRICULUM.map(askLine),
+  ];
 }

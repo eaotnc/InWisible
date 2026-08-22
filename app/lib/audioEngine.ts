@@ -2,7 +2,7 @@
 
 import { encodeWav, float32ToInt16 } from "./wav";
 import { pickMaleVoice } from "./speechVoices";
-import { hasBundledLineAudio, type Line } from "./thuiLines";
+import type { Line } from "./thuiLines";
 
 const RECORDER_WORKLET = `
 class NuiRecorder extends AudioWorkletProcessor {
@@ -48,6 +48,9 @@ export class AudioEngine {
   private syntheticUntil = 0;
   private workletReady: Promise<void> | null = null;
 
+  /** Flips to false the first time iApp TTS fails so we stop paying for the round trip. */
+  serverTtsAvailable = true;
+
   private constructor(ctx: AudioContext) {
     this.ctx = ctx;
     this.analyser = ctx.createAnalyser();
@@ -59,7 +62,29 @@ export class AudioEngine {
   static async create(): Promise<AudioEngine> {
     const ctx = new AudioContext();
     if (ctx.state === "suspended") await ctx.resume();
-    return new AudioEngine(ctx);
+    const engine = new AudioEngine(ctx);
+    await engine.unlockMicrophone();
+    return engine;
+  }
+
+  /** Ask for mic permission, then release the device so SpeechRecognition can use it. */
+  async unlockMicrophone(): Promise<void> {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach((track) => track.stop());
+    } catch {
+      // Permission denied: the recogniser will surface that on first listen.
+    }
+  }
+
+  /** Free the speaker path so the browser recogniser can capture the mic. */
+  async prepareToListen(browserAsr: boolean): Promise<void> {
+    if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+    if (browserAsr && this.ctx.state === "running") await this.ctx.suspend();
+  }
+
+  async finishListening(): Promise<void> {
+    if (this.ctx.state === "suspended") await this.ctx.resume();
   }
 
   getMouthLevel = (): number => {
@@ -94,18 +119,31 @@ export class AudioEngine {
   }
 
   /**
-   * Speaks a reviewed Thai line from the committed audio bank, with the
-   * browser voice as a last-resort accessibility fallback.
+   * Speaks Thai through the best tier still working: the Kaitom voice, then the
+   * pre-rendered recording of this exact line, then the browser's own voice.
    */
   async speakThai(line: Line): Promise<void> {
-    if (hasBundledLineAudio(line)) {
-      // The checked-in bank can contain either provider-rendered WAV or MP3.
-      for (const extension of ["mp3", "wav"]) {
-        try {
-          return await this.playUrl(`/audio/th/${line.id}.${extension}`);
-        } catch {
-          continue;
-        }
+    // Prefer the male Niwat bank so new lines never fall through to a female
+    // browser voice (macOS Thai is usually Kanya).
+    for (const extension of ["mp3", "wav"]) {
+      try {
+        return await this.playUrl(`/audio/th/${line.id}.${extension}?v=niwat`);
+      } catch {
+        continue;
+      }
+    }
+
+    if (this.serverTtsAvailable) {
+      try {
+        const response = await fetch("/api/say", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: line.text }),
+        });
+        if (response.ok) return await this.playArrayBuffer(await response.arrayBuffer());
+        this.serverTtsAvailable = false;
+      } catch {
+        this.serverTtsAvailable = false;
       }
     }
 
