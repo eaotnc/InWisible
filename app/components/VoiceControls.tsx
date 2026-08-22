@@ -7,13 +7,29 @@ function getSpeechRecognition(): SpeechRecognitionConstructor | undefined {
   return window.SpeechRecognition ?? window.webkitSpeechRecognition;
 }
 
-export type VoiceLang = "en-US" | "th-TH";
+export type VoiceLang = "en-US" | "th-TH" | "zh-CN";
+
+const VOICE_LANGS: { id: VoiceLang; label: string }[] = [
+  { id: "en-US", label: "EN" },
+  { id: "th-TH", label: "TH" },
+  { id: "zh-CN", label: "ZH" },
+];
+
+function voiceForLang(lang: VoiceLang): SpeechSynthesisVoice | undefined {
+  const voices = window.speechSynthesis.getVoices();
+  return (
+    voices.find((voice) => voice.lang === lang) ??
+    voices.find((voice) => voice.lang.startsWith(lang.split("-")[0] ?? lang))
+  );
+}
 
 export function speak(text: string, lang: VoiceLang) {
   if (!text.trim()) return;
   window.speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = lang;
+  const matched = voiceForLang(lang);
+  if (matched) utterance.voice = matched;
   window.speechSynthesis.speak(utterance);
 }
 
@@ -28,20 +44,16 @@ export function VoiceToolbar({
     <div className={styles.voiceBar}>
       <span className={styles.voiceHint}>Voice</span>
       <div className={styles.langToggle} role="group" aria-label="Speech language">
-        <button
-          type="button"
-          className={`${styles.langBtn} ${lang === "en-US" ? styles.langBtnActive : ""}`}
-          onClick={() => onLangChange("en-US")}
-        >
-          EN
-        </button>
-        <button
-          type="button"
-          className={`${styles.langBtn} ${lang === "th-TH" ? styles.langBtnActive : ""}`}
-          onClick={() => onLangChange("th-TH")}
-        >
-          TH
-        </button>
+        {VOICE_LANGS.map((option) => (
+          <button
+            key={option.id}
+            type="button"
+            className={`${styles.langBtn} ${lang === option.id ? styles.langBtnActive : ""}`}
+            onClick={() => onLangChange(option.id)}
+          >
+            {option.label}
+          </button>
+        ))}
       </div>
     </div>
   );
