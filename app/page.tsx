@@ -218,8 +218,20 @@ export default function Home() {
     if (asrTier === "server") {
       await engineRef.current?.startRecording();
     } else if (asrTier === "browser") {
-      asrRef.current = new BrowserAsrSession();
-      asrRef.current.start();
+      const session = new BrowserAsrSession();
+      asrRef.current = session;
+      session.start();
+      // A recogniser that reports audio-capture or not-allowed is dead on
+      // arrival. Abandon the attempt now instead of making the child wait out
+      // the whole listening window for a verdict that cannot come.
+      void session.whenUnusable.then(() => {
+        if (asrRef.current !== session) return;
+        asrRef.current = null;
+        if (stopTimerRef.current) window.clearTimeout(stopTimerRef.current);
+        setAsrTier("none");
+        setPhase("waiting");
+        setEmotion("idle");
+      });
     }
 
     stopTimerRef.current = window.setTimeout(() => {
