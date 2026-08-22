@@ -1,54 +1,94 @@
-# InWisible
+# วัวนุ้ย (Nui AI)
 
-Hide a secret message inside ordinary-looking text using invisible (zero-width)
-Unicode characters — then reveal it again. Built with Next.js (App Router),
-React, and TypeScript.
+วัวหน้าเกลียดที่ชวนเด็กวัย 6–8 ขวบสอนคำภาษาจีนให้มัน ผ่านไมโครโฟนในเบราว์เซอร์
 
-## How it works
+นุ้ยไม่ใช่ครู มันเป็นเพื่อนร่วมเรียนที่ขี้ลืม มันถามเป็นภาษาไทยว่า *"คำว่าแมว
+ภาษาจีนพูดว่าอะไรนะ นุ้ยลืมสนิทเลย"* เด็กตอบเป็นภาษาจีน ระบบฟังแล้วบอกว่าถูก
+ใกล้เคียง หรือยังไม่ใช่ — เด็กได้เป็นคนสอน ไม่ใช่คนถูกสอน
 
-The secret is UTF-8 encoded and expanded to bits. Each bit is written as an
-invisible character (`U+200B` / `U+200C`) preceded by a sentinel (`U+2060`), and
-the payload is appended to your visible cover text. The output looks identical to
-the cover text but carries the hidden message, which the reveal step extracts and
-decodes. Encoding and decoding live in `app/lib/steganography.ts` and are served
-through the `POST /api/message` route.
+## ทำไมต้องสองเสียง
 
-## Getting started
+- **iApp TTS v3 (น้องไข่ต้ม)** พูดไทยได้ แต่ **ตัดอักษรจีนทิ้งทั้งหมด**
+- **เสียงจีน** จึงมาจากอีกแหล่งหนึ่ง แล้ว render เก็บเป็นไฟล์ไว้ล่วงหน้า
+
+ข้อจำกัดนี้กลายเป็นเรื่องเล่า: นุ้ยเป็นวัวไทยที่พูดจีนไม่ได้ ต้องเปิด
+"เสียงเพื่อนจีน" ให้ฟังเป็นต้นแบบ
+
+## ชั้นของเสียงและการฟัง
+
+ทุกชั้นถอยลงมาได้เอง แอปยังเล่นต่อได้แม้บริการข้างนอกล่มหรือยังไม่ได้ใส่ key
+
+| งาน | ชั้นที่ 1 | ชั้นที่ 2 | ชั้นที่ 3 |
+| --- | --- | --- | --- |
+| เสียงไทยของนุ้ย | iApp TTS v3 (Kaitom) | ไฟล์ที่ render ไว้ใน `public/audio/th/` | `speechSynthesis` ของเบราว์เซอร์ |
+| ฟังเด็กพูดจีน | iApp Chinese ASR | `webkitSpeechRecognition` ภาษา `zh-CN` | โหมดฝึกพูด (ไม่ตัดสิน) |
+| เสียงต้นแบบภาษาจีน | ไฟล์ใน `public/audio/zh/` (commit ไว้แล้ว) | — | — |
+
+เสียงต้นแบบภาษาจีนเป็นไฟล์ static เสมอ จึงเล่นได้ทันทีและไม่พึ่งเน็ตหน้างาน
+
+## เริ่มใช้งาน
 
 ```bash
-npm ci        # install dependencies (uses package-lock.json)
-npm run dev   # start the dev server on http://localhost:3000
+npm ci
+npm run gen:audio   # render เสียงลง public/audio (ไฟล์ commit ไว้แล้ว รันซ้ำเมื่อแก้คำศัพท์)
+npm run dev
 ```
 
-Then open [http://localhost:3000](http://localhost:3000).
+เปิด [http://localhost:3000](http://localhost:3000) แล้วอนุญาตให้ใช้ไมโครโฟน
 
-## Scripts
+### API key (ไม่ใส่ก็เล่นได้)
 
-| Command            | Description                          |
-| ------------------ | ------------------------------------ |
-| `npm run dev`      | Start the development server         |
-| `npm run build`    | Production build                     |
-| `npm start`        | Serve the production build           |
-| `npm run lint`     | Run ESLint                           |
-| `npm run typecheck`| Type-check with `tsc --noEmit`       |
-
-## API
-
-`POST /api/message`
-
-Hide a message:
-
-```json
-{ "action": "hide", "cover": "See you soon!", "secret": "meet at noon" }
+```bash
+export IAPP_API_KEY=...          # เปิดเสียงไข่ต้ม + iApp Chinese ASR
+export AI_GATEWAY_API_KEY=...    # เปิดให้ Grok 4.6 แต่งคำพูดของนุ้ยเอง
 ```
 
-Reveal a message:
+ถ้าไม่มี `IAPP_API_KEY` เสียงไทยจะใช้ไฟล์ที่ render ไว้ และถ้าไม่มี
+`AI_GATEWAY_API_KEY` นุ้ยจะพูดจากคลังประโยคใน `app/lib/nuiLines.ts` แทน
 
-```json
-{ "action": "reveal", "text": "See you soon!<invisible payload>" }
+หลังใส่ key แล้วให้รัน `npm run spike` ก่อนเสมอ มันจะสังเคราะห์เสียงจีนจริง
+ส่งเข้า iApp ASR แล้วพิมพ์ response ดิบออกมา เพื่อยืนยันว่า
+`extractTranscript` ใน `app/lib/providers.ts` อ่านถูก และรัน `npm run gen:audio`
+ซ้ำเพื่อให้คลังเสียงไทยเปลี่ยนเป็นเสียงไข่ต้มจริง
+
+## คำสั่ง
+
+| คำสั่ง | หน้าที่ |
+| --- | --- |
+| `npm run dev` | dev server ที่พอร์ต 3000 |
+| `npm run build` | production build |
+| `npm test` | unit test ของ logic ตัดสินคำตอบและ WAV encoder |
+| `npm run lint` | ESLint |
+| `npm run typecheck` | `tsc --noEmit` |
+| `npm run gen:audio` | render เสียงจีนและไทยทั้งหมดลง `public/audio/` |
+| `npm run spike` | ยิงทดสอบ iApp ASR / iApp TTS / Grok 4.6 ด้วย key จริง |
+
+## การตัดสินคำตอบ
+
+`app/lib/match.ts` ให้ผลสามระดับ ผ่อนปรนโดยตั้งใจ เพราะผู้เรียนคือเด็กไทย
+ไม่ใช่เจ้าของภาษา
+
+- **correct** — เจอตัวอักษรเป้าหมาย หรือพินอินพร้อมวรรณยุกต์ตรงกัน
+- **close** — พยางค์เดียวกันแต่วรรณยุกต์เพี้ยน หรือสระต่างกันไม่เกินหนึ่งตัว
+  โดยพยัญชนะต้นต้องตรง (เช่น 猫 ออกมาเป็น 喵)
+- **miss** — คนละคำ
+
+พยัญชนะต้นต้องตรงเสมอ ไม่งั้นคำที่ไม่เกี่ยวกันเลยอย่าง 好 จะกลายเป็น
+"เกือบถูก" ของ 猫 ปรับความเข้มงวดได้ที่ `CLOSE_RIME_DISTANCE`
+
+## โครงสร้าง
+
 ```
-
-## Cloud Agent environment
-
-`.cursor/environment.json` installs dependencies with `npm ci` and runs the dev
-server in a `dev` terminal on port 3000.
+app/
+  page.tsx                  state machine ของบทสนทนา
+  components/NuiCow.tsx     วัว SVG 5 อารมณ์ ปากขยับตามความดังเสียง
+  lib/audioEngine.ts        AudioContext เดียวของแอป: อัด เล่น และถอยชั้นเสียง
+  lib/match.ts              ตัดสินคำตอบสามระดับ
+  lib/curriculum.ts         ชุดคำปิด 12 คำ
+  lib/nuiLines.ts           คลังประโยคไทยที่ render ไว้ล่วงหน้าได้
+  api/listen                เสียงหรือข้อความ เข้าไปตัดสิน
+  api/say                   ข้อความไทย ออกมาเป็น WAV เสียงไข่ต้ม
+  api/chat                  ผลการตอบ เข้า Grok 4.6 ออกมาเป็นคำพูดของนุ้ย
+scripts/generate-audio.ts   render เสียงทั้งหมดลง public/audio
+scripts/spike.ts            ทดสอบบริการที่ต้องใช้ key
+```
