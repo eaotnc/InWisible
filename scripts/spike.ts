@@ -78,7 +78,7 @@ async function checkBuildTimeTts() {
   const response = await fetch(IAPP_TTS, {
     method: "POST",
     headers: { apikey: IAPP_KEY, "Content-Type": "application/json" },
-    body: JSON.stringify({ text: "หวัดดีหลาน นุ้ยเองนะ", speed: 0.95 }),
+    body: JSON.stringify({ text: "หวัดดีหลาน พี่ทุยตุ้ยเองนะ", speed: 0.95 }),
   });
   console.log(`status ${response.status} in ${elapsed(start)}`);
   if (!response.ok) return console.log(await response.text());

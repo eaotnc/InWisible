@@ -4,11 +4,12 @@
  *
  *   npm run gen:audio
  *   npm run gen:audio -- --missing-only
+ *   npm run gen:audio -- --limit 15
  *
  * Mandarin always comes from Microsoft Edge's free voices — no key, and the
  * files are committed so the demo cannot be broken by conference wifi.
- * Thai uses iApp Kaitom TTS when `IAPP_API_KEY` is set and falls back to an
- * Edge Thai stand-in so contributors can regenerate the bank without a key.
+ * Thai uses the Kaitom (male) voice when `IAPP_API_KEY` is set and falls back to
+ * Edge's male Thai voice (Niwat) so the app is usable before any key exists.
  */
 import { access, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -22,8 +23,20 @@ const OUT_ZH = path.join(process.cwd(), "public", "audio", "zh");
 const OUT_TH = path.join(process.cwd(), "public", "audio", "th");
 const MISSING_ONLY = process.argv.includes("--missing-only");
 
-const ZH_VOICES = ["zh-CN-XiaoshuangNeural", "zh-CN-XiaoyiNeural", "zh-CN-XiaoxiaoNeural"];
-const TH_VOICES = ["th-TH-PremwadeeNeural", "th-TH-AcharaNeural", "th-TH-NiwatNeural"];
+function readLimit(): number | undefined {
+  const index = process.argv.indexOf("--limit");
+  if (index === -1) return undefined;
+  const value = Number(process.argv[index + 1]);
+  if (!Number.isSafeInteger(value) || value < 1) {
+    throw new Error("--limit must be followed by a positive integer.");
+  }
+  return value;
+}
+
+const LIMIT = readLimit();
+
+const ZH_VOICES = ["zh-CN-YunxiNeural", "zh-CN-YunyangNeural", "zh-CN-YunjianNeural"];
+const TH_VOICES = ["th-TH-NiwatNeural", "th-TH-PremwadeeNeural", "th-TH-AcharaNeural"];
 
 async function pickVoice(candidates: string[]): Promise<string> {
   const available = await new MsEdgeTTS().getVoices();
@@ -63,9 +76,12 @@ async function main() {
   await mkdir(OUT_ZH, { recursive: true });
   await mkdir(OUT_TH, { recursive: true });
 
+  const words = LIMIT ? CURRICULUM.slice(0, LIMIT) : CURRICULUM;
+  const selectedWordIds = new Set(words.map((word) => word.id));
+
   const zhVoice = await pickVoice(ZH_VOICES);
   console.log(`Mandarin voice: ${zhVoice}`);
-  for (const word of CURRICULUM) {
+  for (const word of words) {
     const file = path.join(OUT_ZH, `${word.id}.mp3`);
     if (await alreadyGenerated(file)) continue;
     const audio = await edgeSynth(zhVoice, word.hanzi, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
@@ -75,11 +91,12 @@ async function main() {
 
   const key = process.env.IAPP_API_KEY;
   const thVoice = key ? null : await pickVoice(TH_VOICES);
-  console.log(
-    `Thai voice: ${key ? "iApp Kaitom TTS" : `${thVoice} (stand-in, set IAPP_API_KEY for Kaitom)`}`,
-  );
+  console.log(`Thai voice: ${key ? "iApp Kaitom v3 (male)" : `${thVoice} (male stand-in)`}`);
 
-  for (const line of allPregeneratedLines()) {
+  const lines = allPregeneratedLines().filter(
+    (line) => !line.id.startsWith("ask-") || selectedWordIds.has(line.id.slice(4)),
+  );
+  for (const line of lines) {
     const file = `${line.id}.${key ? "wav" : "mp3"}`;
     const output = path.join(OUT_TH, file);
     if (await alreadyGenerated(output)) continue;
@@ -91,7 +108,10 @@ async function main() {
   }
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+main().then(
+  () => process.exit(0),
+  (error) => {
+    console.error(error);
+    process.exit(1);
+  },
+);
