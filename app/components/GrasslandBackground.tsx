@@ -144,6 +144,39 @@ export default function GrasslandBackground() {
         <rect x="0" y="360" width="1200" height="100" fill="url(#grassTexture)" opacity="0.55" />
       </svg>
 
+      <svg
+        className={styles.parkSign}
+        viewBox="0 0 220 160"
+        role="img"
+        aria-label="สวนลุมพินี Lumpini Park"
+      >
+        <ellipse cx="110" cy="152" rx="48" ry="6" fill="rgb(0 0 0 / 18%)" />
+        <rect x="42" y="78" width="12" height="72" rx="2" fill="#6b4a2a" stroke="#3a2814" strokeWidth="2" />
+        <rect x="166" y="78" width="12" height="72" rx="2" fill="#6b4a2a" stroke="#3a2814" strokeWidth="2" />
+        <rect x="38" y="72" width="20" height="10" rx="2" fill="#8a6236" />
+        <rect x="162" y="72" width="20" height="10" rx="2" fill="#8a6236" />
+        <rect x="28" y="18" width="164" height="62" rx="8" fill="#1f6b3a" stroke="#143d22" strokeWidth="4" />
+        <rect x="36" y="26" width="148" height="46" rx="5" fill="#f4efd8" stroke="#c9b98a" strokeWidth="2" />
+        <text
+          x="110"
+          y="46"
+          textAnchor="middle"
+          className={styles.signThai}
+        >
+          สวนลุมพินี
+        </text>
+        <text
+          x="110"
+          y="64"
+          textAnchor="middle"
+          className={styles.signEnglish}
+        >
+          LUMPINI PARK
+        </text>
+        <circle cx="48" cy="49" r="5" fill="#c9a227" stroke="#8a6e12" strokeWidth="1.5" />
+        <circle cx="172" cy="49" r="5" fill="#c9a227" stroke="#8a6e12" strokeWidth="1.5" />
+      </svg>
+
       <div className={styles.grassField}>
         {Array.from({ length: 64 }, (_, i) => (
           <span
