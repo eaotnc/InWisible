@@ -39,6 +39,29 @@
   flex-wrap: wrap;
 }
 
+.cowColumn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+}
+
+.cowSlot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-width: 320px;
+}
+
+/* Shown until the 3D model finishes loading, and kept if WebGL is unavailable. */
+.cowPlaceholder {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
 .card {
   display: flex;
   flex-direction: column;
@@ -81,16 +104,6 @@
   font-weight: 800;
   color: var(--ink-faint);
   letter-spacing: 0.15em;
-}
-
-.caption {
-  margin: 0;
-  min-height: 2.6em;
-  max-width: 30rem;
-  font-size: 1.15rem;
-  font-weight: 700;
-  line-height: 1.45;
-  color: var(--ink);
 }
 
 .heard {

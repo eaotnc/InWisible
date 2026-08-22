@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import styles from "./NuiCow.module.css";
+import styles from "./ThuiCow2D.module.css";
 
 export type Emotion = "idle" | "listening" | "thinking" | "happy" | "confused";
 
@@ -18,7 +18,7 @@ const MOUTH_OPEN = 26;
  * Nui is meant to look wrong: mismatched eyes, one flopped ear, a snaggletooth
  * and lopsided spots. Kids trust a creature that is worse at this than they are.
  */
-export default function NuiCow({ emotion, getMouthLevel }: Props) {
+export default function ThuiCow2D({ emotion, getMouthLevel }: Props) {
   const mouthRef = useRef<SVGEllipseElement>(null);
   const tongueRef = useRef<SVGPathElement>(null);
 

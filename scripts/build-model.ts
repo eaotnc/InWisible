@@ -58,7 +58,8 @@ function copyAnimation(target: Document, source: Animation, bones: Map<string, N
   let dropped = 0;
   for (const channel of source.listChannels()) {
     const bone = bones.get(channel.getTargetNode()?.getName() ?? "");
-    if (!bone) {
+    const path = channel.getTargetPath();
+    if (!bone || !path) {
       dropped += 1;
       continue;
     }
@@ -66,7 +67,7 @@ function copyAnimation(target: Document, source: Animation, bones: Map<string, N
       target
         .createAnimationChannel()
         .setTargetNode(bone)
-        .setTargetPath(channel.getTargetPath())
+        .setTargetPath(path)
         .setSampler(samplers.get(channel.getSampler()!)!),
     );
   }

@@ -25,26 +25,26 @@
 }
 
 .head {
-  fill: #fdf3e3;
+  fill: #eda32b;
   stroke: #2f2318;
   stroke-width: 5;
 }
 
 .spot {
-  fill: #43301f;
+  fill: #d0861a;
   opacity: 0.9;
 }
 
 .hornLeft,
 .hornRight {
-  fill: #d9c39a;
+  fill: #3b3b45;
   stroke: #2f2318;
   stroke-width: 4;
 }
 
 .earLeft,
 .earRight {
-  fill: #f0d9c0;
+  fill: #e6941f;
   stroke: #2f2318;
   stroke-width: 4;
 }
@@ -93,7 +93,7 @@
 }
 
 .snout {
-  fill: #f6c9c2;
+  fill: #c9aedc;
   stroke: #2f2318;
   stroke-width: 5;
 }
@@ -124,7 +124,7 @@
 
 .blushLeft,
 .blushRight {
-  fill: #f08a94;
+  fill: #e07a86;
   opacity: 0;
   transition: opacity 260ms ease;
 }
