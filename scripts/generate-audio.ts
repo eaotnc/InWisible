@@ -4,17 +4,14 @@
  *
  *   npm run gen:audio
  *
- * Mandarin always comes from Microsoft Edge's free voices — no key, and the
+ * Mandarin and Thai both come from Microsoft Edge's free voices. The generated
  * files are committed so the demo cannot be broken by conference wifi.
- * Thai uses the Kaitom (male) voice when `IAPP_API_KEY` is set and falls back to
- * Edge's male Thai voice (Niwat) so the app is usable before any key exists.
  */
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { MsEdgeTTS, OUTPUT_FORMAT } from "msedge-tts";
 import { CURRICULUM } from "../app/lib/curriculum";
 import { allPregeneratedLines } from "../app/lib/thuiLines";
-import { wrapPcmAsWav } from "../app/lib/wav";
 
 const OUT_ZH = path.join(process.cwd(), "public", "audio", "zh");
 const OUT_TH = path.join(process.cwd(), "public", "audio", "th");
@@ -39,17 +36,6 @@ async function edgeSynth(voice: string, text: string, format: OUTPUT_FORMAT): Pr
   return Buffer.concat(chunks);
 }
 
-async function iappSynth(key: string, text: string): Promise<Buffer> {
-  const response = await fetch("https://api.iapp.co.th/v3/store/audio/tts", {
-    method: "POST",
-    headers: { apikey: key, "Content-Type": "application/json" },
-    body: JSON.stringify({ text, speed: 0.95 }),
-  });
-  if (!response.ok) throw new Error(`iApp TTS returned ${response.status}`);
-  const pcm = new Uint8Array(await response.arrayBuffer());
-  return Buffer.from(wrapPcmAsWav(pcm, 24000));
-}
-
 async function main() {
   await mkdir(OUT_ZH, { recursive: true });
   await mkdir(OUT_TH, { recursive: true });
@@ -62,15 +48,16 @@ async function main() {
     console.log(`  zh/${word.id}.mp3  ${word.hanzi} (${word.pinyin})  ${audio.length}B`);
   }
 
-  const key = process.env.IAPP_API_KEY;
-  const thVoice = key ? null : await pickVoice(TH_VOICES);
-  console.log(`Thai voice: ${key ? "iApp Kaitom v3 (male)" : `${thVoice} (male stand-in)`}`);
+  const thVoice = await pickVoice(TH_VOICES);
+  console.log(`Thai voice: ${thVoice}`);
 
   for (const line of allPregeneratedLines()) {
-    const audio = key
-      ? await iappSynth(key, line.text)
-      : await edgeSynth(thVoice!, line.text, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
-    const file = `${line.id}.${key ? "wav" : "mp3"}`;
+    const audio = await edgeSynth(
+      thVoice,
+      line.text,
+      OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3,
+    );
+    const file = `${line.id}.mp3`;
     await writeFile(path.join(OUT_TH, file), audio);
     console.log(`  th/${file}  ${audio.length}B`);
   }

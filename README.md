@@ -6,13 +6,12 @@
 ภาษาจีนพูดว่าอะไรนะ พี่ลืมสนิทเลย"* เด็กตอบเป็นภาษาจีน ระบบฟังแล้วบอกว่าถูก
 ใกล้เคียง หรือยังไม่ใช่ — เด็กได้เป็นคนสอน ไม่ใช่คนถูกสอน ตอบถูกเมื่อไหร่ทุยเต้น
 
-## ทำไมต้องสองเสียง
+## เสียงไทยและเสียงจีน
 
-- **iApp TTS v3 (น้องไข่ต้ม)** พูดไทยได้ แต่ **ตัดอักษรจีนทิ้งทั้งหมด**
-- **เสียงจีน** จึงมาจากอีกแหล่งหนึ่ง แล้ว render เก็บเป็นไฟล์ไว้ล่วงหน้า
-
-ข้อจำกัดนี้กลายเป็นเรื่องเล่า: ทุยเป็นควายไทยที่พูดจีนไม่ได้ ต้องเปิด
-"เสียงเพื่อนจีน" ให้ฟังเป็นต้นแบบ
+ทุยใช้เสียงผู้ชายไทย ส่วนคำต้นแบบใช้เสียงผู้ชายจีนกลางจาก Microsoft Edge TTS
+ทั้งสองชุด render เก็บไว้ล่วงหน้าและ commit ใน repository จึงเล่นได้โดยไม่ต้อง
+เรียกบริการ TTS ระหว่างเกม ในเรื่องทุยเป็นควายไทยที่พูดจีนไม่ได้ จึงต้องเปิด
+"เสียงเพื่อนจีน" ให้หลานฟังเป็นต้นแบบ
 
 ## ทำไมทุยถึงไม่ขยับปาก
 
@@ -23,14 +22,14 @@
 
 ## ชั้นของเสียงและการฟัง
 
-ทุกชั้นถอยลงมาได้เอง แอปยังเล่นต่อได้แม้บริการข้างนอกล่มหรือยังไม่ได้ใส่ key
+แอปไม่ต้องใช้ key สำหรับเสียงหรือการฟัง และยังเล่นต่อได้เมื่อบริการข้างนอกล่ม
 
-| งาน | ชั้นที่ 1 | ชั้นที่ 2 | ชั้นที่ 3 |
-| --- | --- | --- | --- |
-| เสียงไทยของพี่ทุยตุ้ย | iApp TTS v3 (Kaitom, ชาย) | ไฟล์เสียงผู้ชายที่ render ไว้ใน `public/audio/th/` | `speechSynthesis` เสียงผู้ชาย |
-| ฟังเด็กพูดจีน | iApp Chinese ASR | `webkitSpeechRecognition` ภาษา `zh-CN` | โหมดฝึกพูด (ไม่ตัดสิน) |
-| เสียงต้นแบบภาษาจีน | ไฟล์ใน `public/audio/zh/` (commit ไว้แล้ว) | — | — |
-| ตัวละคร | โมเดล 3 มิติ `public/models/thui.glb` | ทุย SVG (ระหว่างโหลด และเมื่อไม่มี WebGL) | — |
+| งาน | วิธีหลัก | ทางสำรอง |
+| --- | --- | --- |
+| เสียงไทยของพี่ทุยตุ้ย | ไฟล์ Edge TTS ใน `public/audio/th/` | `speechSynthesis` เสียงผู้ชาย |
+| ฟังเด็กพูดจีน | Web Speech Recognition ภาษา `zh-CN` | โหมดฝึกพูด (ไม่ตัดสิน) |
+| เสียงต้นแบบภาษาจีน | ไฟล์ Edge TTS ใน `public/audio/zh/` | — |
+| ตัวละคร | โมเดล 3 มิติ `public/models/thui.glb` | ทุย SVG ระหว่างโหลด/ไม่มี WebGL |
 
 ## เริ่มใช้งาน
 
@@ -49,17 +48,11 @@ npm run dev
 ### API key (ไม่ใส่ก็เล่นได้)
 
 ```bash
-export IAPP_API_KEY=...          # เปิดเสียงไข่ต้ม + iApp Chinese ASR
-export AI_GATEWAY_API_KEY=...    # เปิดให้ Grok 4.6 แต่งคำพูดของทุยเอง
+export AI_GATEWAY_API_KEY=...    # ให้ Grok 4.6 แต่งคำพูดของทุยเอง
 ```
 
-ถ้าไม่มี `IAPP_API_KEY` เสียงไทยจะใช้ไฟล์ที่ render ไว้ และถ้าไม่มี
-`AI_GATEWAY_API_KEY` พี่ทุยตุ้ยจะพูดจากคลังประโยคใน `app/lib/thuiLines.ts` แทน
-
-หลังใส่ key แล้วให้รัน `npm run spike` ก่อนเสมอ มันจะสังเคราะห์เสียงจีนจริง
-ส่งเข้า iApp ASR แล้วพิมพ์ response ดิบออกมา เพื่อยืนยันว่า
-`extractTranscript` ใน `app/lib/providers.ts` อ่านถูก และรัน `npm run gen:audio`
-ซ้ำเพื่อให้คลังเสียงไทยเปลี่ยนเป็นเสียงไข่ต้มจริง
+ถ้าไม่มี `AI_GATEWAY_API_KEY` พี่ทุยตุ้ยจะพูดจากคลังประโยคใน
+`app/lib/thuiLines.ts` แทน ใช้ `npm run spike` เพื่อตรวจการเชื่อมต่อ Grok
 
 ## คำสั่ง
 
@@ -67,12 +60,12 @@ export AI_GATEWAY_API_KEY=...    # เปิดให้ Grok 4.6 แต่ง�
 | --- | --- |
 | `npm run dev` | dev server ที่พอร์ต 3000 |
 | `npm run build` | production build |
-| `npm test` | unit test ของ logic ตัดสินคำตอบและ WAV encoder |
+| `npm test` | unit test ของ logic ตัดสินคำตอบ |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run gen:audio` | render เสียงจีนและไทยทั้งหมดลง `public/audio/` |
 | `npm run build:model` | รวม GLB ของ Meshy เป็น `public/models/thui.glb` ไฟล์เดียว |
-| `npm run spike` | ยิงทดสอบ iApp ASR / iApp TTS / Grok 4.6 ด้วย key จริง |
+| `npm run spike` | ยิงทดสอบ Grok 4.6 ด้วย key จริง |
 
 ## โมเดล 3 มิติ
 
@@ -114,12 +107,12 @@ app/
   components/ThuiCow3D.tsx    โมเดล 3 มิติ ท่าสนทนาเขียนเอง ท่าเต้นตอนตอบถูก
   components/ThuiCow2D.tsx    ทุย SVG ใช้ระหว่างโหลดและเมื่อไม่มี WebGL
   components/SpeechBalloon.tsx ลูกโป่งคำพูดที่มีตัวอักษรการ์ตูนขยับตามเสียง
-  lib/audioEngine.ts          AudioContext เดียวของแอป: อัด เล่น และถอยชั้นเสียง
+  lib/audioEngine.ts          เล่นคลังเสียงและส่งระดับเสียงให้ animation
+  lib/browserAsr.ts           Web Speech Recognition ภาษาจีน
   lib/match.ts                ตัดสินคำตอบสามระดับ
   lib/curriculum.ts           ชุดคำปิด 12 คำ
   lib/thuiLines.ts            คลังประโยคไทยที่ render ไว้ล่วงหน้าได้
-  api/listen                  เสียงหรือข้อความ เข้าไปตัดสิน
-  api/say                     ข้อความไทย ออกมาเป็น WAV เสียงไข่ต้ม
+  api/listen                  transcript จากเบราว์เซอร์เข้าไปตัดสิน
   api/chat                    ผลการตอบ เข้า Grok 4.6 ออกมาเป็นคำพูดของทุย
 scripts/generate-audio.ts     render เสียงทั้งหมดลง public/audio
 scripts/build-model.ts        รวมและบีบ GLB ของ Meshy

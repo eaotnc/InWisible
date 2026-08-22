@@ -5,11 +5,11 @@ import type { MatchLevel } from "./match";
 export type Line = { id: string; text: string };
 
 /**
- * Every line the cow can fall back to has a stable id so `scripts/generate-audio.mjs`
- * can render it ahead of time. Those recordings cover two jobs: filling the gap while
- * the language model thinks, and keeping the cow talking if iApp TTS is unavailable.
+ * Every fallback line has a stable id so `scripts/generate-audio.ts` can render
+ * it ahead of time. The bank keeps the demo fast and independent of the network.
  *
- * Lines must never contain Chinese characters — iApp TTS silently drops CJK.
+ * Lines must never contain Chinese characters: Thui asks in Thai, then plays a
+ * separate Mandarin model recording so the learner always hears a native voice.
  */
 const REACTIONS: Record<MatchLevel, string[]> = {
   correct: [
