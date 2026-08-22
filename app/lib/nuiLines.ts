@@ -7,9 +7,9 @@ export type Line = { id: string; text: string };
 /**
  * Every line the cow can fall back to has a stable id so `scripts/generate-audio.mjs`
  * can render it ahead of time. Those recordings cover two jobs: filling the gap while
- * the language model thinks, and keeping the cow talking if iApp TTS is unavailable.
+ * the language model thinks, and keeping the cow talking if the voice model is unavailable.
  *
- * Lines must never contain Chinese characters — iApp TTS silently drops CJK.
+ * Lines must never contain Chinese characters because Nui speaks Thai only.
  */
 const REACTIONS: Record<MatchLevel, string[]> = {
   correct: [

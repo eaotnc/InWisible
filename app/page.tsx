@@ -91,8 +91,8 @@ export default function Home() {
 
       const config = await fetch("/api/config")
         .then((r) => r.json())
-        .catch(() => ({ serverAsr: false, serverTts: false }));
-      if (!config.serverTts) engine.serverTtsAvailable = false;
+        .catch(() => ({ serverAsr: false, serverVoice: false }));
+      if (!config.serverVoice) engine.serverVoiceAvailable = false;
       setAsrTier(config.serverAsr ? "server" : browserAsrSupported() ? "browser" : "none");
 
       const next = pickRound();
@@ -149,7 +149,7 @@ export default function Home() {
         body: JSON.stringify({
           level,
           wordId: word.id,
-          preferBank: engineRef.current?.serverTtsAvailable === false,
+          preferBank: engineRef.current?.serverVoiceAvailable === false,
         }),
       })
         .then((r) => r.json())

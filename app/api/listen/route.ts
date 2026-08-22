@@ -1,6 +1,15 @@
+import { guardPaidRoute, jsonNoStore, requestBodyTooLarge } from "@/app/lib/api-security";
+import { MAX_ASR_AUDIO_BYTES, validateAsrAudio } from "@/app/lib/audio-upload";
 import { wordById } from "@/app/lib/curriculum";
 import { matchAnswer } from "@/app/lib/match";
-import { IAPP_ASR_ZH, extractTranscript, iappKey } from "@/app/lib/providers";
+import {
+  childAudioProcessingApproved,
+  iappKey,
+} from "@/app/lib/providers";
+import {
+  transcribeMandarinWav,
+  voiceProviderFailure,
+} from "@/app/lib/voice-provider";
 
 export const runtime = "nodejs";
 
@@ -10,54 +19,90 @@ export const runtime = "nodejs";
  * recogniser and sends `text`, so scoring stays in one place either way.
  */
 export async function POST(req: Request) {
+  const guard = guardPaidRoute(req, "listen", { limit: 20 });
+  if (guard) return guard;
+
+  if (requestBodyTooLarge(req, MAX_ASR_AUDIO_BYTES + 200_000)) {
+    return jsonNoStore(
+      { code: "request_too_large", error: "The voice attempt is too large." },
+      { status: 413 },
+    );
+  }
+
   let form: FormData;
   try {
     form = await req.formData();
   } catch {
-    return Response.json({ error: "Expected multipart form data." }, { status: 400 });
+    return jsonNoStore(
+      { code: "invalid_form", error: "Expected multipart form data." },
+      { status: 400 },
+    );
   }
 
   const word = wordById(String(form.get("wordId") ?? ""));
-  if (!word) return Response.json({ error: "Unknown word." }, { status: 400 });
-
-  const clientText = form.get("text");
-  if (typeof clientText === "string") {
-    return Response.json(matchAnswer(clientText, word));
+  if (!word) {
+    return jsonNoStore({ code: "unknown_word", error: "Unknown word." }, { status: 400 });
   }
 
+  const clientText = form.get("text");
   const audio = form.get("audio");
+  if (typeof clientText === "string" && audio instanceof File) {
+    return jsonNoStore(
+      { code: "ambiguous_attempt", error: "Provide audio or text, not both." },
+      { status: 400 },
+    );
+  }
+
+  if (typeof clientText === "string") {
+    if (Array.from(clientText).length > 120) {
+      return jsonNoStore(
+        { code: "text_too_long", error: "Transcript is too long." },
+        { status: 413 },
+      );
+    }
+    return jsonNoStore(matchAnswer(clientText, word));
+  }
+
   if (!(audio instanceof File)) {
-    return Response.json({ error: "Provide either audio or text." }, { status: 400 });
+    return jsonNoStore(
+      { code: "missing_attempt", error: "Provide either audio or text." },
+      { status: 400 },
+    );
+  }
+
+  const audioValidation = await validateAsrAudio(audio);
+  if (!audioValidation.ok) {
+    return jsonNoStore(
+      { code: audioValidation.code, error: audioValidation.error },
+      { status: audioValidation.status },
+    );
   }
 
   const key = iappKey();
   if (!key) {
-    return Response.json({ error: "IAPP_API_KEY is not configured." }, { status: 503 });
+    return jsonNoStore(
+      { code: "asr_not_configured", error: "Server speech recognition is unavailable." },
+      { status: 503 },
+    );
   }
-
-  const upstream = new FormData();
-  upstream.append("file", audio, "answer.wav");
-  upstream.append("chunk_size", "20");
-
-  let response: Response;
-  try {
-    response = await fetch(IAPP_ASR_ZH, {
-      method: "POST",
-      headers: { apikey: key },
-      body: upstream,
-      signal: AbortSignal.timeout(15000),
-    });
-  } catch {
-    return Response.json({ error: "Speech recognition timed out." }, { status: 504 });
-  }
-
-  if (!response.ok) {
-    return Response.json(
-      { error: `Speech recognition failed (${response.status}).` },
-      { status: 502 },
+  if (!childAudioProcessingApproved()) {
+    return jsonNoStore(
+      {
+        code: "child_audio_approval_required",
+        error: "Server speech recognition has not passed its child-data review.",
+      },
+      { status: 503 },
     );
   }
 
-  const payload = await response.json().catch(() => null);
-  return Response.json(matchAnswer(extractTranscript(payload), word));
+  try {
+    const transcript = await transcribeMandarinWav(audio, key);
+    return jsonNoStore(matchAnswer(transcript, word));
+  } catch (error) {
+    const failure = voiceProviderFailure(error, "asr");
+    return jsonNoStore(
+      { code: failure.code, error: failure.error },
+      { status: failure.status },
+    );
+  }
 }

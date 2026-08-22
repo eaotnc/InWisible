@@ -15,11 +15,14 @@ import {
   GATEWAY_CHAT,
   GROK_MODEL,
   IAPP_ASR_ZH,
-  IAPP_TTS,
+  OPENAI_CHAT_COMPLETIONS,
+  OPENAI_COW_VOICE,
+  OPENAI_VOICE_MODEL,
   extractTranscript,
 } from "../app/lib/providers";
 
 const IAPP_KEY = process.env.IAPP_API_KEY;
+const OPENAI_KEY = process.env.OPENAI_API_KEY;
 const GATEWAY_KEY = process.env.AI_GATEWAY_API_KEY ?? process.env.VERCEL_AI_GATEWAY_API_KEY;
 
 function heading(name: string) {
@@ -73,21 +76,40 @@ async function checkAsr() {
   console.log(`match vs ${target.hanzi}: ${JSON.stringify(matchAnswer(transcript, target))}`);
 }
 
-async function checkTts() {
-  heading("iApp TTS v3 (Kaitom)");
-  if (!IAPP_KEY) return console.log("skipped — IAPP_API_KEY not set");
+async function checkVoiceModel() {
+  heading(`OpenAI native voice model (${OPENAI_VOICE_MODEL})`);
+  if (!OPENAI_KEY) return console.log("skipped — OPENAI_API_KEY not set");
 
   const start = performance.now();
-  const response = await fetch(IAPP_TTS, {
+  const response = await fetch(OPENAI_CHAT_COMPLETIONS, {
     method: "POST",
-    headers: { apikey: IAPP_KEY, "Content-Type": "application/json" },
-    body: JSON.stringify({ text: "หวัดดีหลาน นุ้ยเองนะ", speed: 0.95 }),
+    headers: {
+      Authorization: `Bearer ${OPENAI_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model: OPENAI_VOICE_MODEL,
+      modalities: ["text", "audio"],
+      audio: { voice: OPENAI_COW_VOICE, format: "wav" },
+      store: false,
+      messages: [
+        {
+          role: "developer",
+          content: "Speak exactly the user's Thai text with a warm, playful cow character voice.",
+        },
+        { role: "user", content: "หวัดดีหลาน นุ้ยเองนะ" },
+      ],
+    }),
   });
   console.log(`status ${response.status} in ${elapsed(start)}`);
   if (!response.ok) return console.log(await response.text());
 
-  const bytes = (await response.arrayBuffer()).byteLength;
-  console.log(`${bytes}B raw pcm ≈ ${(bytes / 48000).toFixed(2)}s of audio`);
+  const body = (await response.json()) as {
+    choices?: Array<{ message?: { audio?: { data?: string; transcript?: string } } }>;
+  };
+  const audio = body.choices?.[0]?.message?.audio;
+  console.log(`transcript: ${JSON.stringify(audio?.transcript ?? "")}`);
+  console.log(`audio: ${audio?.data ? Buffer.from(audio.data, "base64").byteLength : 0}B WAV`);
 }
 
 async function checkGrok() {
@@ -116,9 +138,10 @@ async function checkGrok() {
 
 async function main() {
   console.log(`IAPP_API_KEY: ${IAPP_KEY ? "set" : "MISSING"}`);
+  console.log(`OPENAI_API_KEY: ${OPENAI_KEY ? "set" : "MISSING"}`);
   console.log(`AI_GATEWAY_API_KEY: ${GATEWAY_KEY ? "set" : "MISSING"}`);
   await checkAsr();
-  await checkTts();
+  await checkVoiceModel();
   await checkGrok();
   console.log("");
 }

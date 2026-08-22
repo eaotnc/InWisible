@@ -1,7 +1,9 @@
+import { guardPaidRoute, jsonNoStore, requestBodyTooLarge } from "@/app/lib/api-security";
 import { wordById } from "@/app/lib/curriculum";
 import type { MatchLevel } from "@/app/lib/match";
+import { validateModelReaction } from "@/app/lib/model-reaction";
 import { reactionLine } from "@/app/lib/nuiLines";
-import { GATEWAY_CHAT, GROK_MODEL, gatewayKey, stripCjk } from "@/app/lib/providers";
+import { GATEWAY_CHAT, GROK_MODEL, gatewayKey } from "@/app/lib/providers";
 
 export const runtime = "nodejs";
 
@@ -26,13 +28,30 @@ const SYSTEM_PROMPT = `คุณคือ "นุ้ย" วัวตัวห�
 
 function fallback(level: MatchLevel) {
   const line = reactionLine(level);
-  return Response.json({ say: line.text, lineId: line.id, emotion: EMOTION[level], source: "bank" });
+  return jsonNoStore({
+    say: line.text,
+    lineId: line.id,
+    emotion: EMOTION[level],
+    source: "bank",
+  });
 }
 
 export async function POST(req: Request) {
+  const guard = guardPaidRoute(req, "chat", { limit: 30 });
+  if (guard) return guard;
+
+  if (requestBodyTooLarge(req, 4_096)) {
+    return jsonNoStore(
+      { code: "request_too_large", error: "The request is too large." },
+      { status: 413 },
+    );
+  }
+
   const body = await req.json().catch(() => null);
   const level = String(body?.level ?? "") as MatchLevel;
-  if (!(level in EMOTION)) return Response.json({ error: "Unknown level." }, { status: 400 });
+  if (!(level in EMOTION)) {
+    return jsonNoStore({ code: "unknown_level", error: "Unknown level." }, { status: 400 });
+  }
 
   const word = wordById(String(body?.wordId ?? ""));
   const key = gatewayKey();
@@ -53,7 +72,19 @@ export async function POST(req: Request) {
         model: GROK_MODEL,
         temperature: 0.7,
         max_tokens: 400,
-        response_format: { type: "json_object" },
+        response_format: {
+          type: "json_schema",
+          json_schema: {
+            name: "nui_reaction",
+            strict: true,
+            schema: {
+              type: "object",
+              properties: { say: { type: "string" } },
+              required: ["say"],
+              additionalProperties: false,
+            },
+          },
+        },
         messages: [
           { role: "system", content: SYSTEM_PROMPT },
           {
@@ -67,15 +98,19 @@ export async function POST(req: Request) {
 
     if (!response.ok) return fallback(level);
 
-    const data = await response.json();
-    const content = data?.choices?.[0]?.message?.content;
+    const data: unknown = await response.json();
+    const content = (
+      data as {
+        choices?: Array<{ message?: { content?: unknown } }>;
+      }
+    )?.choices?.[0]?.message?.content;
     if (typeof content !== "string") return fallback(level);
 
     const parsed = JSON.parse(content) as { say?: unknown };
-    const say = stripCjk(typeof parsed.say === "string" ? parsed.say : "");
+    const say = validateModelReaction(parsed.say);
     if (!say) return fallback(level);
 
-    return Response.json({ say, emotion: EMOTION[level], source: "grok" });
+    return jsonNoStore({ say, emotion: EMOTION[level], source: "grok" });
   } catch {
     return fallback(level);
   }

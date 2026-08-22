@@ -47,8 +47,8 @@ export class AudioEngine {
   private syntheticUntil = 0;
   private workletReady: Promise<void> | null = null;
 
-  /** Flips to false the first time iApp TTS fails so we stop paying for the round trip. */
-  serverTtsAvailable = true;
+  /** Flips to false after the voice model fails so we stop paying for retries. */
+  serverVoiceAvailable = true;
 
   private constructor(ctx: AudioContext) {
     this.ctx = ctx;
@@ -96,11 +96,11 @@ export class AudioEngine {
   }
 
   /**
-   * Speaks Thai through the best tier still working: the Kaitom voice, then the
-   * pre-rendered recording of this exact line, then the browser's own voice.
+   * Speaks Thai through the best tier still working: the native cow voice
+   * model, a pre-rendered recording, then the browser's own voice.
    */
   async speakThai(line: Line): Promise<void> {
-    if (this.serverTtsAvailable) {
+    if (this.serverVoiceAvailable) {
       try {
         const response = await fetch("/api/say", {
           method: "POST",
@@ -108,13 +108,13 @@ export class AudioEngine {
           body: JSON.stringify({ text: line.text }),
         });
         if (response.ok) return await this.playArrayBuffer(await response.arrayBuffer());
-        this.serverTtsAvailable = false;
+        this.serverVoiceAvailable = false;
       } catch {
-        this.serverTtsAvailable = false;
+        this.serverVoiceAvailable = false;
       }
     }
 
-    // Extension depends on which voice rendered the bank: Kaitom emits WAV, Edge MP3.
+    // The voice model emits WAV; the local development stand-in emits MP3.
     for (const extension of ["mp3", "wav"]) {
       try {
         return await this.playUrl(`/audio/th/${line.id}.${extension}`);
