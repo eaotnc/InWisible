@@ -12,15 +12,12 @@ import { MsEdgeTTS, OUTPUT_FORMAT } from "msedge-tts";
 import { CURRICULUM } from "../app/lib/curriculum";
 import { matchAnswer } from "../app/lib/match";
 import {
-  GATEWAY_CHAT,
-  GROK_MODEL,
   IAPP_ASR_ZH,
   IAPP_TTS,
   extractTranscript,
 } from "../app/lib/providers";
 
 const IAPP_KEY = process.env.IAPP_API_KEY;
-const GATEWAY_KEY = process.env.AI_GATEWAY_API_KEY ?? process.env.VERCEL_AI_GATEWAY_API_KEY;
 
 function heading(name: string) {
   console.log(`\n=== ${name} ===`);
@@ -73,8 +70,8 @@ async function checkAsr() {
   console.log(`match vs ${target.hanzi}: ${JSON.stringify(matchAnswer(transcript, target))}`);
 }
 
-async function checkTts() {
-  heading("iApp TTS v3 (Kaitom)");
+async function checkBuildTimeTts() {
+  heading("iApp Kaitom TTS (build-time bank generation)");
   if (!IAPP_KEY) return console.log("skipped — IAPP_API_KEY not set");
 
   const start = performance.now();
@@ -85,41 +82,13 @@ async function checkTts() {
   });
   console.log(`status ${response.status} in ${elapsed(start)}`);
   if (!response.ok) return console.log(await response.text());
-
-  const bytes = (await response.arrayBuffer()).byteLength;
-  console.log(`${bytes}B raw pcm ≈ ${(bytes / 48000).toFixed(2)}s of audio`);
-}
-
-async function checkGrok() {
-  heading("Grok 4.6 via Vercel AI Gateway");
-  if (!GATEWAY_KEY) return console.log("skipped — AI_GATEWAY_API_KEY not set");
-
-  const start = performance.now();
-  const response = await fetch(GATEWAY_CHAT, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${GATEWAY_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model: GROK_MODEL,
-      temperature: 0.7,
-      max_tokens: 400,
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: 'ตอบเป็น JSON {"say": "ภาษาไทยหนึ่งประโยคสั้น ๆ"} เท่านั้น' },
-        { role: "user", content: "เด็กตอบถูก ชมเด็กหน่อย ตอบเป็น JSON" },
-      ],
-    }),
-  });
-  console.log(`status ${response.status} in ${elapsed(start)}`);
-  const body = await response.text();
-  console.log(body.slice(0, 600));
+  console.log(`${(await response.arrayBuffer()).byteLength}B raw PCM`);
 }
 
 async function main() {
   console.log(`IAPP_API_KEY: ${IAPP_KEY ? "set" : "MISSING"}`);
-  console.log(`AI_GATEWAY_API_KEY: ${GATEWAY_KEY ? "set" : "MISSING"}`);
   await checkAsr();
-  await checkTts();
-  await checkGrok();
+  await checkBuildTimeTts();
   console.log("");
 }
 

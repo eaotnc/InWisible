@@ -7,21 +7,44 @@ import ThuiCow3D from "./components/ThuiCow3D";
 import type { Emotion } from "./components/ThuiCow3D";
 import { AudioEngine } from "./lib/audioEngine";
 import { BrowserAsrSession, browserAsrSupported } from "./lib/browserAsr";
-import { CURRICULUM, WORDS_PER_ROUND, zhAudioUrl } from "./lib/curriculum";
+import {
+  CURRICULUM,
+  WORDS_PER_ROUND,
+  hasBundledWordAudio,
+  wordById,
+  zhAudioUrl,
+} from "./lib/curriculum";
 import type { Word } from "./lib/curriculum";
-import type { MatchLevel } from "./lib/match";
+import type { MatchLevel, MatchReason } from "./lib/match";
 import { GREETING, SUMMARY, askLine, reactionLine } from "./lib/thuiLines";
 import styles from "./page.module.css";
 
 type Stage = "intro" | "playing" | "summary";
 type Phase = "asking" | "waiting" | "listening" | "judging" | "reacting";
 type AsrTier = "server" | "browser" | "none";
+type DebugAttempt = {
+  targetId: string;
+  expectedHanzi: string;
+  expectedPinyin: string;
+  heard: string;
+  heardPinyin: string;
+  verdict: MatchLevel;
+  score: number;
+  reason: MatchReason;
+  asrTier: AsrTier;
+};
 
 const MAX_ATTEMPTS = 2;
-const LISTEN_TIMEOUT_MS = 6000;
+const LISTEN_TIMEOUT_MS = 5000;
 
-function pickRound(): Word[] {
-  return [...CURRICULUM].sort(() => Math.random() - 0.5).slice(0, WORDS_PER_ROUND);
+function pickRound(firstWordId?: string | null): Word[] {
+  const shuffled = [...CURRICULUM].sort(() => Math.random() - 0.5);
+  const firstWord = firstWordId ? wordById(firstWordId) : undefined;
+  if (!firstWord) return shuffled.slice(0, WORDS_PER_ROUND);
+  return [firstWord, ...shuffled.filter((word) => word.id !== firstWord.id)].slice(
+    0,
+    WORDS_PER_ROUND,
+  );
 }
 
 let webglSupport: boolean | null = null;
@@ -49,11 +72,14 @@ export default function Home() {
   const [verdict, setVerdict] = useState<MatchLevel | null>(null);
   const [revealed, setRevealed] = useState(false);
   const [stars, setStars] = useState(0);
+  const [points, setPoints] = useState(0);
   const [round, setRound] = useState<Word[]>([]);
   const [index, setIndex] = useState(0);
   const [asrTier, setAsrTier] = useState<AsrTier>("none");
   const [micLevel, setMicLevel] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [debugMode, setDebugMode] = useState(false);
+  const [debugAttempt, setDebugAttempt] = useState<DebugAttempt | null>(null);
   const [celebrateToken, setCelebrateToken] = useState(0);
   const [cowReady, setCowReady] = useState(false);
   // Server-rendered as false so the 2D placeholder is what ships in the HTML.
@@ -113,14 +139,18 @@ export default function Home() {
 
       const config = await fetch("/api/config")
         .then((r) => r.json())
-        .catch(() => ({ serverAsr: false, serverTts: false }));
-      if (!config.serverTts) engine.serverTtsAvailable = false;
+        .catch(() => ({ serverAsr: false }));
       setAsrTier(config.serverAsr ? "server" : browserAsrSupported() ? "browser" : "none");
 
-      const next = pickRound();
+      const params = new URLSearchParams(window.location.search);
+      const requestedWord = params.get("word");
+      setDebugMode(params.get("debug") === "1");
+      setDebugAttempt(null);
+      const next = pickRound(requestedWord);
       setRound(next);
       setIndex(0);
       setStars(0);
+      setPoints(0);
       setStage("playing");
       await say(GREETING);
       await ask(next[0]);
@@ -145,6 +175,10 @@ export default function Home() {
   const playModel = useCallback(async () => {
     if (!word) return;
     setRevealed(true);
+    if (!hasBundledWordAudio(word)) {
+      setCaption("คำนี้ยังรอทีมงานตรวจไฟล์เสียงต้นแบบอยู่นะ");
+      return;
+    }
     try {
       await engineRef.current?.playUrl(zhAudioUrl(word));
     } catch {
@@ -153,13 +187,14 @@ export default function Home() {
   }, [word]);
 
   const judge = useCallback(
-    async (level: MatchLevel) => {
+    async (level: MatchLevel, score: number) => {
       setVerdict(level);
       setPhase("reacting");
       setEmotion(level === "correct" ? "happy" : level === "close" ? "thinking" : "confused");
 
       if (level === "correct" || level === "close") {
         setStars((value) => value + 1);
+        setPoints((value) => value + score);
         setRevealed(true);
       }
       // A correct answer is celebrated by hearing the word; every other outcome
@@ -175,7 +210,6 @@ export default function Home() {
         body: JSON.stringify({
           level,
           wordId: word.id,
-          preferBank: engineRef.current?.serverTtsAvailable === false,
         }),
       })
         .then((r) => r.json())
@@ -227,8 +261,22 @@ export default function Home() {
       .then((r) => (r.ok ? r.json() : null))
       .catch(() => null);
 
-    setHeard(result?.heard ?? "");
-    await judge((result?.level as MatchLevel) ?? "silent");
+    const nextVerdict = (result?.level as MatchLevel) ?? "silent";
+    const nextScore = typeof result?.score === "number" ? result.score : 0;
+    const nextHeard = result?.heard ?? "";
+    setHeard(nextHeard);
+    setDebugAttempt({
+      targetId: word.id,
+      expectedHanzi: word.hanzi,
+      expectedPinyin: word.pinyin,
+      heard: nextHeard,
+      heardPinyin: result?.heardPinyin ?? "",
+      verdict: nextVerdict,
+      score: nextScore,
+      reason: result?.reason ?? "empty",
+      asrTier,
+    });
+    await judge(nextVerdict, nextScore);
   }, [asrTier, judge, word]);
 
   const startListening = useCallback(async () => {
@@ -335,12 +383,52 @@ export default function Home() {
               </span>
             ))}
           </div>
+          <p className={styles.points} data-testid="points">
+            คะแนน {points} / {round.length * 100}
+          </p>
 
           {heard ? (
             <p className={styles.heard} data-testid="heard">
               พี่ทุยตุ้ยได้ยินว่า “{heard}”
               {verdict === "close" ? " — เกือบแล้ว!" : ""}
             </p>
+          ) : null}
+
+          {debugMode && word ? (
+            <section className={styles.debugPanel} data-testid="score-debug">
+              <div className={styles.debugHeader}>
+                <strong>Score debug</strong>
+                <code>{phase}</code>
+              </div>
+              <dl className={styles.debugGrid}>
+                <dt>Current target</dt>
+                <dd>
+                  <code>{word.id}</code> · {word.hanzi} · {word.pinyin}
+                </dd>
+                <dt>ASR tier</dt>
+                <dd>{debugAttempt?.asrTier ?? asrTier}</dd>
+                <dt>Last target</dt>
+                <dd>
+                  {debugAttempt
+                    ? `${debugAttempt.expectedHanzi} · ${debugAttempt.expectedPinyin}`
+                    : "—"}
+                </dd>
+                <dt>ASR transcript</dt>
+                <dd>{debugAttempt?.heard || "—"}</dd>
+                <dt>Input pinyin</dt>
+                <dd>{debugAttempt?.heardPinyin || "—"}</dd>
+                <dt>Score</dt>
+                <dd>
+                  <strong data-score={debugAttempt?.verdict ?? "pending"}>
+                    {debugAttempt ? `${debugAttempt.score} / 100` : "pending"}
+                  </strong>
+                </dd>
+                <dt>Verdict</dt>
+                <dd>{debugAttempt?.verdict ?? "—"}</dd>
+                <dt>Match reason</dt>
+                <dd>{debugAttempt?.reason ?? "—"}</dd>
+              </dl>
+            </section>
           ) : null}
 
           <div className={styles.controls}>
@@ -370,6 +458,9 @@ export default function Home() {
         <div className={styles.summary}>
           <p className={styles.summaryLine}>
             วันนี้หลานสอนพี่ทุยตุ้ยได้ {stars} จาก {round.length} คำ
+          </p>
+          <p className={styles.summaryLine}>
+            คะแนนรวม {points} จาก {round.length * 100}
           </p>
           <button className={styles.primary} onClick={start}>
             เล่นอีกรอบ

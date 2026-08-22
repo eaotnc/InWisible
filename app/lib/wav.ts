@@ -1,6 +1,5 @@
 /**
- * WAV helpers shared by both audio directions:
- * - iApp TTS streams raw PCM that needs a header before it can be played.
+ * WAV helpers for microphone capture and test/static audio generation.
  * - The microphone is captured as raw PCM because iApp ASR rejects the
  *   `audio/webm` that `MediaRecorder` produces in Chrome.
  */
@@ -40,7 +39,7 @@ export function encodeWav(
   return buffer;
 }
 
-/** Wraps the raw signed 16-bit little-endian mono stream returned by iApp TTS. */
+/** Wraps a raw signed 16-bit little-endian mono stream as a WAV file. */
 export function wrapPcmAsWav(pcm: Uint8Array, sampleRate = 24000): ArrayBuffer {
   const samples = new Int16Array(pcm.length >> 1);
   for (let i = 0; i < samples.length; i += 1) {

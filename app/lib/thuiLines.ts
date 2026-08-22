@@ -1,4 +1,4 @@
-import { CURRICULUM } from "./curriculum";
+import { CURRICULUM, hasBundledWordAudio, wordById } from "./curriculum";
 import type { Word } from "./curriculum";
 import type { MatchLevel } from "./match";
 
@@ -6,10 +6,10 @@ export type Line = { id: string; text: string };
 
 /**
  * Every line the cow can fall back to has a stable id so `scripts/generate-audio.mjs`
- * can render it ahead of time. Those recordings cover two jobs: filling the gap while
- * the language model thinks, and keeping the cow talking if iApp TTS is unavailable.
+ * can render it ahead of time. Runtime code only chooses from these reviewed lines;
+ * it never sends child-facing text to a generative speech service.
  *
- * Lines must never contain Chinese characters — iApp TTS silently drops CJK.
+ * Lines must never contain Chinese characters because Nui speaks Thai only.
  */
 const REACTIONS: Record<MatchLevel, string[]> = {
   correct: [
@@ -58,15 +58,29 @@ export function askLine(word: Word): Line {
 }
 
 export function reactionLine(level: MatchLevel, seed = Math.random()): Line {
-  const options = REACTIONS[level];
+  const options = reactionLines(level);
   const index = Math.min(options.length - 1, Math.floor(seed * options.length));
-  return { id: `${level}-${index + 1}`, text: options[index] };
+  return options[index];
+}
+
+export function reactionLines(level: MatchLevel): Line[] {
+  return REACTIONS[level].map((text, index) => ({
+    id: `${level}-${index + 1}`,
+    text,
+  }));
+}
+
+/** Whether the repository currently contains a bundled Thai clip for a line. */
+export function hasBundledLineAudio(line: Line): boolean {
+  if (!line.id.startsWith("ask-")) return true;
+  const word = wordById(line.id.slice("ask-".length));
+  return Boolean(word && hasBundledWordAudio(word));
 }
 
 /** Everything the pre-generation script needs to render, in one place. */
 export function allPregeneratedLines(): Line[] {
-  const reactions = Object.entries(REACTIONS).flatMap(([level, texts]) =>
-    texts.map((text, i) => ({ id: `${level}-${i + 1}`, text })),
+  const reactions = (Object.keys(REACTIONS) as MatchLevel[]).flatMap((level) =>
+    reactionLines(level),
   );
   return [GREETING, SUMMARY, ...FILLERS, ...reactions, ...CURRICULUM.map(askLine)];
 }

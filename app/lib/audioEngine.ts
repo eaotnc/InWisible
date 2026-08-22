@@ -2,7 +2,7 @@
 
 import { encodeWav, float32ToInt16 } from "./wav";
 import { pickMaleVoice } from "./speechVoices";
-import type { Line } from "./thuiLines";
+import { hasBundledLineAudio, type Line } from "./thuiLines";
 
 const RECORDER_WORKLET = `
 class NuiRecorder extends AudioWorkletProcessor {
@@ -47,9 +47,6 @@ export class AudioEngine {
 
   private syntheticUntil = 0;
   private workletReady: Promise<void> | null = null;
-
-  /** Flips to false the first time iApp TTS fails so we stop paying for the round trip. */
-  serverTtsAvailable = true;
 
   private constructor(ctx: AudioContext) {
     this.ctx = ctx;
@@ -97,30 +94,18 @@ export class AudioEngine {
   }
 
   /**
-   * Speaks Thai through the best tier still working: the Kaitom voice, then the
-   * pre-rendered recording of this exact line, then the browser's own voice.
+   * Speaks a reviewed Thai line from the committed audio bank, with the
+   * browser voice as a last-resort accessibility fallback.
    */
   async speakThai(line: Line): Promise<void> {
-    if (this.serverTtsAvailable) {
-      try {
-        const response = await fetch("/api/say", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text: line.text }),
-        });
-        if (response.ok) return await this.playArrayBuffer(await response.arrayBuffer());
-        this.serverTtsAvailable = false;
-      } catch {
-        this.serverTtsAvailable = false;
-      }
-    }
-
-    // Extension depends on which voice rendered the bank: Kaitom emits WAV, Edge MP3.
-    for (const extension of ["mp3", "wav"]) {
-      try {
-        return await this.playUrl(`/audio/th/${line.id}.${extension}`);
-      } catch {
-        continue;
+    if (hasBundledLineAudio(line)) {
+      // The checked-in bank can contain either provider-rendered WAV or MP3.
+      for (const extension of ["mp3", "wav"]) {
+        try {
+          return await this.playUrl(`/audio/th/${line.id}.${extension}`);
+        } catch {
+          continue;
+        }
       }
     }
 
