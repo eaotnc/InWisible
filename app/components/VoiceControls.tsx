@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { pickMaleVoice } from "../lib/speechVoices";
 import styles from "./VoiceControls.module.css";
 
 function getSpeechRecognition(): SpeechRecognitionConstructor | undefined {
@@ -16,11 +17,7 @@ const VOICE_LANGS: { id: VoiceLang; label: string }[] = [
 ];
 
 function voiceForLang(lang: VoiceLang): SpeechSynthesisVoice | undefined {
-  const voices = window.speechSynthesis.getVoices();
-  return (
-    voices.find((voice) => voice.lang === lang) ??
-    voices.find((voice) => voice.lang.startsWith(lang.split("-")[0] ?? lang))
-  );
+  return pickMaleVoice(lang);
 }
 
 export function speak(text: string, lang: VoiceLang) {

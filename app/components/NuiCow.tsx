@@ -53,7 +53,7 @@ export default function NuiCow({ emotion, getMouthLevel }: Props) {
       className={`${styles.cow} ${styles[emotion]}`}
       viewBox="0 0 260 240"
       role="img"
-      aria-label={`วัวนุ้ยกำลัง${emotion === "listening" ? "ฟัง" : "อยู่"}`}
+      aria-label={`พี่ทุยตุ้ยกำลัง${emotion === "listening" ? "ฟัง" : "อยู่"}`}
     >
       <ellipse cx="130" cy="215" rx="78" ry="12" className={styles.shadow} />
 

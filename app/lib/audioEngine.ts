@@ -2,6 +2,7 @@
 
 import { encodeWav, float32ToInt16 } from "./wav";
 import type { Line } from "./nuiLines";
+import { pickMaleVoice } from "./speechVoices";
 
 const RECORDER_WORKLET = `
 class NuiRecorder extends AudioWorkletProcessor {
@@ -132,6 +133,8 @@ export class AudioEngine {
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.lang = "th-TH";
       utterance.rate = 0.95;
+      const male = pickMaleVoice("th-TH");
+      if (male) utterance.voice = male;
       const stop = () => {
         this.syntheticUntil = 0;
         resolve();
