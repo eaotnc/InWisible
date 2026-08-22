@@ -1,10 +1,4 @@
-import {
-  IAPP_ASR_ZH,
-  OPENAI_CHAT_COMPLETIONS,
-  OPENAI_COW_VOICE,
-  OPENAI_VOICE_MODEL,
-  extractTranscript,
-} from "./providers";
+import { IAPP_ASR_ZH, IAPP_TTS, extractTranscript } from "./providers";
 
 type FetchLike = (
   input: RequestInfo | URL,
@@ -30,7 +24,7 @@ export class VoiceProviderError extends Error {
   }
 }
 
-type VoiceOperation = "asr" | "voice";
+type VoiceOperation = "asr" | "tts";
 
 function failedResponse(operation: VoiceOperation, response: Response): never {
   if (response.status === 429) {
@@ -62,6 +56,7 @@ function failedFetch(operation: VoiceOperation, error: unknown): never {
   );
 }
 
+/** Runtime path: transcribe one short Mandarin pronunciation attempt. */
 export async function transcribeMandarinWav(
   audio: File,
   apiKey: string,
@@ -97,103 +92,36 @@ export async function transcribeMandarinWav(
   return extractTranscript(payload);
 }
 
-function comparableSpeech(text: string): string {
-  return text
-    .normalize("NFKC")
-    .toLocaleLowerCase("th")
-    .replace(/[\s.,!?…:;()\[\]{}'"“”‘’\-]/gu, "");
-}
-
-function decodeWav(data: string): Uint8Array {
-  if (!data || data.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) {
-    throw new VoiceProviderError(
-      "invalid_provider_response",
-      502,
-      "Voice model returned invalid audio data.",
-    );
-  }
-
-  const wav = Uint8Array.from(Buffer.from(data, "base64"));
-  const ascii = (start: number, length: number) =>
-    String.fromCharCode(...wav.subarray(start, start + length));
-  if (wav.byteLength < 44 || ascii(0, 4) !== "RIFF" || ascii(8, 4) !== "WAVE") {
-    throw new VoiceProviderError(
-      "invalid_provider_response",
-      502,
-      "Voice model returned invalid WAV audio.",
-    );
-  }
-  return wav;
-}
-
-/** Uses a native audio model to perform the cow character and return WAV audio. */
-export async function generateCowVoiceWav(
+/** Build-time only: render one reviewed Thai cow line into raw PCM. */
+export async function synthesizeReviewedThaiPcm(
   text: string,
   apiKey: string,
   fetchImpl: FetchLike = fetch,
 ): Promise<Uint8Array> {
   let response: Response;
   try {
-    response = await fetchImpl(OPENAI_CHAT_COMPLETIONS, {
+    response = await fetchImpl(IAPP_TTS, {
       method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: OPENAI_VOICE_MODEL,
-        modalities: ["text", "audio"],
-        audio: { voice: OPENAI_COW_VOICE, format: "wav" },
-        store: false,
-        messages: [
-          {
-            role: "developer",
-            content:
-              "You are Nui, a warm playful cow speaking to a child in Thai. Speak exactly the user's Thai text, with friendly emotion. Do not add, remove, translate, or answer anything.",
-          },
-          { role: "user", content: text },
-        ],
-      }),
-      signal: AbortSignal.timeout(20_000),
+      headers: { apikey: apiKey, "Content-Type": "application/json" },
+      body: JSON.stringify({ text, speed: 0.95 }),
+      signal: AbortSignal.timeout(12_000),
     });
   } catch (error) {
-    return failedFetch("voice", error);
+    return failedFetch("tts", error);
   }
 
-  if (!response.ok) return failedResponse("voice", response);
+  if (!response.ok) return failedResponse("tts", response);
 
-  const payload: unknown = await response.json().catch(() => null);
-  const audio = (
-    payload as {
-      choices?: Array<{ message?: { audio?: { data?: unknown; transcript?: unknown } } }>;
-    } | null
-  )?.choices?.[0]?.message?.audio;
-
-  if (!audio || typeof audio.data !== "string" || typeof audio.transcript !== "string") {
-    throw new VoiceProviderError(
-      "invalid_provider_response",
-      502,
-      "Voice model returned an invalid response.",
-    );
-  }
-
-  if (!audio.data) {
+  const pcm = new Uint8Array(await response.arrayBuffer());
+  if (pcm.byteLength === 0) {
     throw new VoiceProviderError(
       "empty_provider_audio",
       502,
-      "Voice model returned no audio.",
+      "TTS provider returned no audio.",
     );
   }
 
-  if (comparableSpeech(audio.transcript) !== comparableSpeech(text)) {
-    throw new VoiceProviderError(
-      "invalid_provider_response",
-      502,
-      "Voice model changed the approved line.",
-    );
-  }
-
-  return decodeWav(audio.data);
+  return pcm;
 }
 
 export function voiceProviderFailure(

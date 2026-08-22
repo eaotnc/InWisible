@@ -124,11 +124,72 @@
   color: var(--ink-faint);
 }
 
+.points {
+  margin: -4px 0 0;
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-weight: 800;
+}
+
 .heard {
   text-align: center;
   font-size: 15px;
   font-weight: 700;
   color: var(--ink-soft);
+}
+
+.debugPanel {
+  width: min(100%, 520px);
+  padding: 14px 16px;
+  border: 2px dashed var(--ink);
+  border-radius: 14px;
+  background: #fffef5;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.debugHeader {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.debugGrid {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 6px 10px;
+  margin: 0;
+}
+
+.debugGrid dt {
+  color: var(--ink-soft);
+  font-weight: 700;
+}
+
+.debugGrid dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.debugGrid strong[data-score="correct"] {
+  color: #147a3d;
+}
+
+.debugGrid strong[data-score="close"] {
+  color: #a85f00;
+}
+
+.debugGrid strong[data-score="miss"],
+.debugGrid strong[data-score="silent"] {
+  color: var(--danger);
+}
+
+@media (max-width: 480px) {
+  .debugGrid {
+    grid-template-columns: 92px minmax(0, 1fr);
+  }
 }
 
 .controls {

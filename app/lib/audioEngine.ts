@@ -1,7 +1,7 @@
 "use client";
 
 import { encodeWav, float32ToInt16 } from "./wav";
-import type { Line } from "./nuiLines";
+import { hasBundledLineAudio, type Line } from "./nuiLines";
 
 const RECORDER_WORKLET = `
 class NuiRecorder extends AudioWorkletProcessor {
@@ -46,9 +46,6 @@ export class AudioEngine {
 
   private syntheticUntil = 0;
   private workletReady: Promise<void> | null = null;
-
-  /** Flips to false after the voice model fails so we stop paying for retries. */
-  serverVoiceAvailable = true;
 
   private constructor(ctx: AudioContext) {
     this.ctx = ctx;
@@ -96,30 +93,18 @@ export class AudioEngine {
   }
 
   /**
-   * Speaks Thai through the best tier still working: the native cow voice
-   * model, a pre-rendered recording, then the browser's own voice.
+   * Speaks a reviewed Thai line from the committed audio bank, with the
+   * browser voice as a last-resort accessibility fallback.
    */
   async speakThai(line: Line): Promise<void> {
-    if (this.serverVoiceAvailable) {
-      try {
-        const response = await fetch("/api/say", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text: line.text }),
-        });
-        if (response.ok) return await this.playArrayBuffer(await response.arrayBuffer());
-        this.serverVoiceAvailable = false;
-      } catch {
-        this.serverVoiceAvailable = false;
-      }
-    }
-
-    // The voice model emits WAV; the local development stand-in emits MP3.
-    for (const extension of ["mp3", "wav"]) {
-      try {
-        return await this.playUrl(`/audio/th/${line.id}.${extension}`);
-      } catch {
-        continue;
+    if (hasBundledLineAudio(line)) {
+      // The checked-in bank can contain either provider-rendered WAV or MP3.
+      for (const extension of ["mp3", "wav"]) {
+        try {
+          return await this.playUrl(`/audio/th/${line.id}.${extension}`);
+        } catch {
+          continue;
+        }
       }
     }
 

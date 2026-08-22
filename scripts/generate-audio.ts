@@ -3,21 +3,24 @@
  * never waits on a network call it does not have to.
  *
  *   npm run gen:audio
+ *   npm run gen:audio -- --missing-only
  *
  * Mandarin always comes from Microsoft Edge's free voices — no key, and the
  * files are committed so the demo cannot be broken by conference wifi.
- * Thai uses the native cow voice model when `OPENAI_API_KEY` is set and falls
- * back to an Edge Thai stand-in so the app is usable before any key exists.
+ * Thai uses iApp Kaitom TTS when `IAPP_API_KEY` is set and falls back to an
+ * Edge Thai stand-in so contributors can regenerate the bank without a key.
  */
-import { mkdir, writeFile } from "node:fs/promises";
+import { access, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { MsEdgeTTS, OUTPUT_FORMAT } from "msedge-tts";
 import { CURRICULUM } from "../app/lib/curriculum";
 import { allPregeneratedLines } from "../app/lib/nuiLines";
-import { generateCowVoiceWav } from "../app/lib/voice-provider";
+import { synthesizeReviewedThaiPcm } from "../app/lib/voice-provider";
+import { wrapPcmAsWav } from "../app/lib/wav";
 
 const OUT_ZH = path.join(process.cwd(), "public", "audio", "zh");
 const OUT_TH = path.join(process.cwd(), "public", "audio", "th");
+const MISSING_ONLY = process.argv.includes("--missing-only");
 
 const ZH_VOICES = ["zh-CN-XiaoshuangNeural", "zh-CN-XiaoyiNeural", "zh-CN-XiaoxiaoNeural"];
 const TH_VOICES = ["th-TH-PremwadeeNeural", "th-TH-AcharaNeural", "th-TH-NiwatNeural"];
@@ -31,12 +34,29 @@ async function pickVoice(candidates: string[]): Promise<string> {
 }
 
 async function edgeSynth(voice: string, text: string, format: OUTPUT_FORMAT): Promise<Buffer> {
-  const tts = new MsEdgeTTS();
-  await tts.setMetadata(voice, format);
-  const { audioStream } = await tts.toStream(text);
-  const chunks: Buffer[] = [];
-  for await (const chunk of audioStream) chunks.push(chunk as Buffer);
-  return Buffer.concat(chunks);
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    try {
+      const tts = new MsEdgeTTS();
+      await tts.setMetadata(voice, format);
+      const { audioStream } = await tts.toStream(text);
+      const chunks: Buffer[] = [];
+      for await (const chunk of audioStream) chunks.push(chunk as Buffer);
+      return Buffer.concat(chunks);
+    } catch (error) {
+      lastError = error;
+      console.warn(`  synthesis attempt ${attempt}/3 failed; retrying`);
+    }
+  }
+  throw lastError;
+}
+
+async function alreadyGenerated(file: string): Promise<boolean> {
+  if (!MISSING_ONLY) return false;
+  return access(file).then(
+    () => true,
+    () => false,
+  );
 }
 
 async function main() {
@@ -46,23 +66,27 @@ async function main() {
   const zhVoice = await pickVoice(ZH_VOICES);
   console.log(`Mandarin voice: ${zhVoice}`);
   for (const word of CURRICULUM) {
+    const file = path.join(OUT_ZH, `${word.id}.mp3`);
+    if (await alreadyGenerated(file)) continue;
     const audio = await edgeSynth(zhVoice, word.hanzi, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
-    await writeFile(path.join(OUT_ZH, `${word.id}.mp3`), audio);
+    await writeFile(file, audio);
     console.log(`  zh/${word.id}.mp3  ${word.hanzi} (${word.pinyin})  ${audio.length}B`);
   }
 
-  const key = process.env.OPENAI_API_KEY;
+  const key = process.env.IAPP_API_KEY;
   const thVoice = key ? null : await pickVoice(TH_VOICES);
   console.log(
-    `Thai voice: ${key ? "OpenAI gpt-audio-1.5 cow voice" : `${thVoice} (stand-in, set OPENAI_API_KEY for the cow voice model)`}`,
+    `Thai voice: ${key ? "iApp Kaitom TTS" : `${thVoice} (stand-in, set IAPP_API_KEY for Kaitom)`}`,
   );
 
   for (const line of allPregeneratedLines()) {
-    const audio = key
-      ? Buffer.from(await generateCowVoiceWav(line.text, key))
-      : await edgeSynth(thVoice!, line.text, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
     const file = `${line.id}.${key ? "wav" : "mp3"}`;
-    await writeFile(path.join(OUT_TH, file), audio);
+    const output = path.join(OUT_TH, file);
+    if (await alreadyGenerated(output)) continue;
+    const audio = key
+      ? Buffer.from(wrapPcmAsWav(await synthesizeReviewedThaiPcm(line.text, key), 24_000))
+      : await edgeSynth(thVoice!, line.text, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+    await writeFile(output, audio);
     console.log(`  th/${file}  ${audio.length}B`);
   }
 }

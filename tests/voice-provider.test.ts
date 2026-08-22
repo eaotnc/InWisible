@@ -1,14 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-  IAPP_ASR_ZH,
-  OPENAI_CHAT_COMPLETIONS,
-  OPENAI_COW_VOICE,
-  OPENAI_VOICE_MODEL,
-} from "../app/lib/providers";
+import { IAPP_ASR_ZH, IAPP_TTS } from "../app/lib/providers";
 import {
   VoiceProviderError,
-  generateCowVoiceWav,
+  synthesizeReviewedThaiPcm,
   transcribeMandarinWav,
 } from "../app/lib/voice-provider";
 import { encodeWav } from "../app/lib/wav";
@@ -39,43 +34,29 @@ test("Mandarin ASR adapter sends WAV multipart data and extracts a transcript", 
   assert.equal(transcript, "猫");
 });
 
-test("cow voice adapter requests native model audio without storing the response", async () => {
-  const sourceWav = encodeWav(Int16Array.from([0, 120, -120]), 24_000);
-  const wav = await generateCowVoiceWav(
+test("build-time TTS adapter renders only the reviewed text it receives", async () => {
+  const pcm = await synthesizeReviewedThaiPcm(
     "เก่งมาก",
     "test-key",
     async (input, init) => {
-      assert.equal(input, OPENAI_CHAT_COMPLETIONS);
+      assert.equal(input, IAPP_TTS);
       assert.equal(init?.method, "POST");
       assert.deepEqual(init?.headers, {
-        Authorization: "Bearer test-key",
+        apikey: "test-key",
         "Content-Type": "application/json",
       });
-      const body = JSON.parse(String(init?.body));
-      assert.equal(body.model, OPENAI_VOICE_MODEL);
-      assert.deepEqual(body.modalities, ["text", "audio"]);
-      assert.deepEqual(body.audio, { voice: OPENAI_COW_VOICE, format: "wav" });
-      assert.equal(body.store, false);
-      assert.equal(body.messages[1].content, "เก่งมาก");
-      return Response.json({
-        choices: [
-          {
-            message: {
-              audio: {
-                data: Buffer.from(sourceWav).toString("base64"),
-                transcript: "เก่งมาก",
-              },
-            },
-          },
-        ],
+      assert.deepEqual(JSON.parse(String(init?.body)), {
+        text: "เก่งมาก",
+        speed: 0.95,
       });
+      return new Response(Uint8Array.from([0, 0, 1, 0]));
     },
   );
 
-  assert.deepEqual(Array.from(wav), Array.from(new Uint8Array(sourceWav)));
+  assert.deepEqual(Array.from(pcm), [0, 0, 1, 0]);
 });
 
-test("voice adapter maps provider throttling without leaking an upstream body", async () => {
+test("voice adapter maps provider throttling without leaking the upstream body", async () => {
   await assert.rejects(
     () =>
       transcribeMandarinWav(
@@ -93,7 +74,7 @@ test("voice adapter maps provider throttling without leaking an upstream body", 
   );
 });
 
-test("voice adapter rejects malformed ASR JSON and empty model audio", async () => {
+test("voice adapter rejects malformed ASR JSON and empty generated audio", async () => {
   await assert.rejects(
     () =>
       transcribeMandarinWav(
@@ -107,41 +88,12 @@ test("voice adapter rejects malformed ASR JSON and empty model audio", async () 
 
   await assert.rejects(
     () =>
-      generateCowVoiceWav(
+      synthesizeReviewedThaiPcm(
         "เก่งมาก",
         "test-key",
-        async () =>
-          Response.json({
-            choices: [{ message: { audio: { data: "", transcript: "เก่งมาก" } } }],
-          }),
+        async () => new Response(new Uint8Array()),
       ),
     (error: unknown) =>
       error instanceof VoiceProviderError && error.code === "empty_provider_audio",
-  );
-});
-
-test("voice adapter rejects audio when the model changes the approved line", async () => {
-  const sourceWav = encodeWav(Int16Array.from([0]), 24_000);
-  await assert.rejects(
-    () =>
-      generateCowVoiceWav(
-        "เก่งมาก",
-        "test-key",
-        async () =>
-          Response.json({
-            choices: [
-              {
-                message: {
-                  audio: {
-                    data: Buffer.from(sourceWav).toString("base64"),
-                    transcript: "ไปบอกชื่อของหนูสิ",
-                  },
-                },
-              },
-            ],
-          }),
-      ),
-    (error: unknown) =>
-      error instanceof VoiceProviderError && error.code === "invalid_provider_response",
   );
 });

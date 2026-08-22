@@ -8,6 +8,19 @@ import {
 } from "../app/lib/audio-upload";
 import { encodeWav } from "../app/lib/wav";
 
+function appendDataChunk(wav: ArrayBuffer, samples: Int16Array): ArrayBuffer {
+  const dataBytes = new Uint8Array(samples.buffer, samples.byteOffset, samples.byteLength);
+  const output = new ArrayBuffer(wav.byteLength + 8 + dataBytes.byteLength);
+  const bytes = new Uint8Array(output);
+  const view = new DataView(output);
+  bytes.set(new Uint8Array(wav));
+  bytes.set([0x64, 0x61, 0x74, 0x61], wav.byteLength);
+  view.setUint32(wav.byteLength + 4, dataBytes.byteLength, true);
+  bytes.set(dataBytes, wav.byteLength + 8);
+  view.setUint32(4, output.byteLength - 8, true);
+  return output;
+}
+
 test("a small RIFF/WAVE upload is accepted", async () => {
   const wav = encodeWav(Int16Array.from([0, 120, -120]), 16_000);
   const file = new File([wav], "answer.wav", { type: "audio/wav" });
@@ -62,6 +75,33 @@ test("audio upload validation rejects attempts longer than the recording window"
 
   assert.equal(result.ok, false);
   if (!result.ok) assert.equal(result.code, "audio_too_long");
+});
+
+test("audio duration includes every data chunk", async () => {
+  const first = encodeWav(
+    new Int16Array(ASR_SAMPLE_RATE * MAX_ASR_AUDIO_SECONDS),
+    ASR_SAMPLE_RATE,
+  );
+  const multiData = appendDataChunk(first, Int16Array.from([1]));
+  const result = await validateAsrAudio(
+    new File([multiData], "multi-data.wav", { type: "audio/wav" }),
+  );
+
+  assert.equal(result.ok, false);
+  if (!result.ok) assert.equal(result.code, "audio_too_long");
+});
+
+test("audio upload validation rejects trailing bytes outside a complete chunk", async () => {
+  const wav = encodeWav(Int16Array.from([0, 120, -120]), ASR_SAMPLE_RATE);
+  const malformed = new Uint8Array(wav.byteLength + 1);
+  malformed.set(new Uint8Array(wav));
+  new DataView(malformed.buffer).setUint32(4, malformed.byteLength - 8, true);
+
+  const result = await validateAsrAudio(
+    new File([malformed], "trailing.wav", { type: "audio/wav" }),
+  );
+  assert.equal(result.ok, false);
+  if (!result.ok) assert.equal(result.code, "invalid_wav");
 });
 
 test("audio upload validation enforces its byte limit", async () => {

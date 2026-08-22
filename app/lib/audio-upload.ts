@@ -1,6 +1,6 @@
 export const MAX_ASR_AUDIO_BYTES = 1_000_000;
 export const ASR_SAMPLE_RATE = 16_000;
-export const MAX_ASR_AUDIO_SECONDS = 8;
+export const MAX_ASR_AUDIO_SECONDS = 5;
 
 const PCM16_BYTES_PER_SAMPLE = 2;
 const MAX_ASR_PCM_BYTES =
@@ -61,7 +61,8 @@ export async function validateAsrAudio(file: File): Promise<AudioValidationResul
   }
 
   let hasExpectedFormat = false;
-  let pcmBytes: number | null = null;
+  let hasAudioData = false;
+  let pcmBytes = 0;
   let offset = 12;
 
   while (offset + 8 <= bytes.byteLength) {
@@ -74,24 +75,41 @@ export async function validateAsrAudio(file: File): Promise<AudioValidationResul
     }
 
     if (chunkId === "fmt ") {
-      if (chunkBytes < 16) {
+      if (hasExpectedFormat || chunkBytes < 16) {
         return { ok: false, code: "invalid_wav", status: 400, error: "WAV format is invalid." };
       }
-      hasExpectedFormat =
+      const expectedFormat =
         view.getUint16(chunkStart, true) === 1 &&
         view.getUint16(chunkStart + 2, true) === 1 &&
         view.getUint32(chunkStart + 4, true) === ASR_SAMPLE_RATE &&
         view.getUint32(chunkStart + 8, true) === ASR_SAMPLE_RATE * PCM16_BYTES_PER_SAMPLE &&
         view.getUint16(chunkStart + 12, true) === PCM16_BYTES_PER_SAMPLE &&
         view.getUint16(chunkStart + 14, true) === 16;
-    } else if (chunkId === "data" && pcmBytes === null) {
-      pcmBytes = chunkBytes;
+      if (!expectedFormat) {
+        return {
+          ok: false,
+          code: "invalid_wav",
+          status: 400,
+          error: "WAV must contain PCM16 mono audio sampled at 16 kHz.",
+        };
+      }
+      hasExpectedFormat = true;
+    } else if (chunkId === "data") {
+      if (chunkBytes % PCM16_BYTES_PER_SAMPLE !== 0) {
+        return { ok: false, code: "invalid_wav", status: 400, error: "WAV data is invalid." };
+      }
+      hasAudioData = true;
+      pcmBytes += chunkBytes;
     }
 
     offset = chunkEnd + (chunkBytes % 2);
   }
 
-  if (!hasExpectedFormat || pcmBytes === null || pcmBytes % PCM16_BYTES_PER_SAMPLE !== 0) {
+  if (offset !== bytes.byteLength) {
+    return { ok: false, code: "invalid_wav", status: 400, error: "WAV chunk is truncated." };
+  }
+
+  if (!hasExpectedFormat || !hasAudioData) {
     return {
       ok: false,
       code: "invalid_wav",

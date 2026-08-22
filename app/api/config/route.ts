@@ -1,9 +1,7 @@
 import { jsonNoStore } from "@/app/lib/api-security";
 import {
   childAudioProcessingApproved,
-  gatewayKey,
   iappKey,
-  openaiKey,
 } from "@/app/lib/providers";
 
 export const runtime = "nodejs";
@@ -13,7 +11,5 @@ export const dynamic = "force-dynamic";
 export function GET() {
   return jsonNoStore({
     serverAsr: Boolean(iappKey()) && childAudioProcessingApproved(),
-    serverVoice: Boolean(openaiKey()),
-    grok: Boolean(gatewayKey()),
   });
 }

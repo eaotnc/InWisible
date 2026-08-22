@@ -20,7 +20,7 @@ test("same-origin requests are accepted and cross-origin requests are rejected",
 });
 
 test("rate limits are scoped per route and client", () => {
-  const request = new Request("https://nui.example/api/say", {
+  const request = new Request("https://nui.example/api/protected-test", {
     headers: { "x-forwarded-for": "203.0.113.7" },
   });
   const policy = { limit: 2, windowMs: 1_000 };

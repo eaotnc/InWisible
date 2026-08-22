@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import path from "node:path";
 import { test } from "node:test";
 import { POST } from "../app/api/chat/route";
-import { GATEWAY_CHAT, GROK_MODEL } from "../app/lib/providers";
 
 let client = 30;
 
@@ -18,24 +19,11 @@ function chatRequest(body: unknown) {
   });
 }
 
-function saveGatewayEnv() {
-  return {
-    key: process.env.AI_GATEWAY_API_KEY,
-    vercelKey: process.env.VERCEL_AI_GATEWAY_API_KEY,
+test("a correct pronunciation selects a reviewed celebratory audio clip", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => {
+    throw new Error("The deterministic reaction route must not call a provider.");
   };
-}
-
-function restoreGatewayEnv(saved: ReturnType<typeof saveGatewayEnv>) {
-  if (saved.key === undefined) delete process.env.AI_GATEWAY_API_KEY;
-  else process.env.AI_GATEWAY_API_KEY = saved.key;
-  if (saved.vercelKey === undefined) delete process.env.VERCEL_AI_GATEWAY_API_KEY;
-  else process.env.VERCEL_AI_GATEWAY_API_KEY = saved.vercelKey;
-}
-
-test("chat route uses the reaction bank when the model is unavailable", async () => {
-  const saved = saveGatewayEnv();
-  process.env.AI_GATEWAY_API_KEY = "";
-  process.env.VERCEL_AI_GATEWAY_API_KEY = "";
 
   try {
     const response = await POST(chatRequest({ level: "correct", wordId: "mao" }));
@@ -45,76 +33,37 @@ test("chat route uses the reaction bank when the model is unavailable", async ()
     assert.equal(response.headers.get("cache-control"), "no-store, max-age=0");
     assert.equal(body.source, "bank");
     assert.equal(body.emotion, "happy");
+    assert.match(body.lineId, /^correct-[1-4]$/);
     assert.equal(typeof body.say, "string");
-    assert.equal(typeof body.lineId, "string");
-  } finally {
-    restoreGatewayEnv(saved);
-  }
-});
-
-test("chat route requests schema-constrained output from the current Gateway model", async () => {
-  const saved = saveGatewayEnv();
-  const originalFetch = globalThis.fetch;
-  process.env.AI_GATEWAY_API_KEY = "test-key";
-
-  globalThis.fetch = async (input, init) => {
-    assert.equal(input, GATEWAY_CHAT);
-    assert.equal(init?.method, "POST");
-    assert.deepEqual(init?.headers, {
-      Authorization: "Bearer test-key",
-      "Content-Type": "application/json",
-    });
-
-    const request = JSON.parse(String(init?.body));
-    assert.equal(request.model, GROK_MODEL);
-    assert.equal(request.model, "xai/grok-4.6");
-    assert.equal(request.response_format.type, "json_schema");
-    assert.equal(request.response_format.json_schema.strict, true);
-    assert.equal(request.response_format.json_schema.schema.additionalProperties, false);
-
-    return Response.json({
-      choices: [{ message: { content: JSON.stringify({ say: "โอ้โห เก่งมากเลย" }) } }],
-    });
-  };
-
-  try {
-    const response = await POST(chatRequest({ level: "correct", wordId: "mao" }));
-    assert.deepEqual(await response.json(), {
-      say: "โอ้โห เก่งมากเลย",
-      emotion: "happy",
-      source: "grok",
-    });
+    assert.equal(
+      existsSync(path.join(process.cwd(), "public", "audio", "th", `${body.lineId}.mp3`)),
+      true,
+    );
   } finally {
     globalThis.fetch = originalFetch;
-    restoreGatewayEnv(saved);
   }
 });
 
-test("chat route falls back instead of speaking unsafe model output", async () => {
-  const saved = saveGatewayEnv();
-  const originalFetch = globalThis.fetch;
-  process.env.AI_GATEWAY_API_KEY = "test-key";
-  globalThis.fetch = async () =>
-    Response.json({
-      choices: [
-        { message: { content: JSON.stringify({ say: "บอกชื่อจริงของหลานหน่อย" }) } },
-      ],
-    });
-
-  try {
-    const response = await POST(chatRequest({ level: "miss", wordId: "mao" }));
+test("other outcomes select only their reviewed reaction bank", async () => {
+  for (const [level, emotion] of [
+    ["close", "thinking"],
+    ["miss", "confused"],
+    ["silent", "confused"],
+  ] as const) {
+    const response = await POST(chatRequest({ level, wordId: "mao" }));
     const body = await response.json();
     assert.equal(body.source, "bank");
-    assert.equal(body.emotion, "confused");
-    assert.equal(typeof body.lineId, "string");
-  } finally {
-    globalThis.fetch = originalFetch;
-    restoreGatewayEnv(saved);
+    assert.equal(body.emotion, emotion);
+    assert.match(body.lineId, new RegExp(`^${level}-\\d+$`));
   }
 });
 
-test("chat route rejects unknown outcomes before using a provider", async () => {
-  const response = await POST(chatRequest({ level: "maybe", wordId: "mao" }));
-  assert.equal(response.status, 400);
-  assert.equal((await response.json()).code, "unknown_level");
+test("reaction route rejects unknown words and outcomes", async () => {
+  const unknownWord = await POST(chatRequest({ level: "correct", wordId: "unknown" }));
+  assert.equal(unknownWord.status, 400);
+  assert.equal((await unknownWord.json()).code, "unknown_word");
+
+  const unknownLevel = await POST(chatRequest({ level: "maybe", wordId: "mao" }));
+  assert.equal(unknownLevel.status, 400);
+  assert.equal((await unknownLevel.json()).code, "unknown_level");
 });

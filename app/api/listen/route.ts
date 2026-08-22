@@ -44,16 +44,24 @@ export async function POST(req: Request) {
     return jsonNoStore({ code: "unknown_word", error: "Unknown word." }, { status: 400 });
   }
 
-  const clientText = form.get("text");
-  const audio = form.get("audio");
-  if (typeof clientText === "string" && audio instanceof File) {
+  const hasText = form.has("text");
+  const hasAudio = form.has("audio");
+  if (hasText && hasAudio) {
     return jsonNoStore(
       { code: "ambiguous_attempt", error: "Provide audio or text, not both." },
       { status: 400 },
     );
   }
 
-  if (typeof clientText === "string") {
+  if (hasText) {
+    const textValues = form.getAll("text");
+    const clientText = textValues[0];
+    if (textValues.length !== 1 || typeof clientText !== "string") {
+      return jsonNoStore(
+        { code: "invalid_attempt", error: "Provide one text transcript." },
+        { status: 400 },
+      );
+    }
     if (Array.from(clientText).length > 120) {
       return jsonNoStore(
         { code: "text_too_long", error: "Transcript is too long." },
@@ -63,9 +71,18 @@ export async function POST(req: Request) {
     return jsonNoStore(matchAnswer(clientText, word));
   }
 
-  if (!(audio instanceof File)) {
+  if (!hasAudio) {
     return jsonNoStore(
       { code: "missing_attempt", error: "Provide either audio or text." },
+      { status: 400 },
+    );
+  }
+
+  const audioValues = form.getAll("audio");
+  const audio = audioValues[0];
+  if (audioValues.length !== 1 || !(audio instanceof File)) {
+    return jsonNoStore(
+      { code: "invalid_attempt", error: "Provide one audio file." },
       { status: 400 },
     );
   }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import styles from "./VoiceControls.module.css";
 
 function getSpeechRecognition(): SpeechRecognitionConstructor | undefined {
@@ -14,6 +14,8 @@ const VOICE_LANGS: { id: VoiceLang; label: string }[] = [
   { id: "th-TH", label: "TH" },
   { id: "zh-CN", label: "ZH" },
 ];
+
+const subscribeToHydration = () => () => undefined;
 
 function voiceForLang(lang: VoiceLang): SpeechSynthesisVoice | undefined {
   const voices = window.speechSynthesis.getVoices();
@@ -89,19 +91,12 @@ export function VoiceButtons({
   speakLabel?: string;
 }) {
   const [listening, setListening] = useState(false);
-  const [supported, setSupported] = useState(false);
-  const [mounted, setMounted] = useState(false);
   const [interim, setInterim] = useState("");
   const recRef = useRef<SpeechRecognition | null>(null);
   const wantListenRef = useRef(false);
   const baseRef = useRef(value);
-  const onChangeRef = useRef(onChange);
-  onChangeRef.current = onChange;
-
-  useEffect(() => {
-    setMounted(true);
-    setSupported(Boolean(getSpeechRecognition()));
-  }, []);
+  const mounted = useSyncExternalStore(subscribeToHydration, () => true, () => false);
+  const supported = mounted && Boolean(getSpeechRecognition());
 
   const stop = useCallback(() => {
     wantListenRef.current = false;
@@ -115,7 +110,7 @@ export function VoiceButtons({
 
   function startListening() {
     const Ctor = getSpeechRecognition();
-    if (!Ctor || !onChangeRef.current) return;
+    if (!Ctor || !onChange) return;
 
     baseRef.current = value.trim() ? `${value.trim()} ` : "";
     setInterim("");
@@ -141,7 +136,7 @@ export function VoiceButtons({
         }
       }
       setInterim(nextInterim);
-      onChangeRef.current?.(`${baseRef.current}${nextInterim}`.trimStart());
+      onChange(`${baseRef.current}${nextInterim}`.trimStart());
     };
 
     rec.onerror = (event) => {

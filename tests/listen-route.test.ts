@@ -1,12 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { POST } from "../app/api/listen/route";
+import { CURRICULUM } from "../app/lib/curriculum";
 import { encodeWav } from "../app/lib/wav";
 
-function listenRequest(form: FormData, origin = "https://nui.example") {
+function listenRequest(
+  form: FormData,
+  origin = "https://nui.example",
+  client = "198.51.100.12",
+) {
   return new Request("https://nui.example/api/listen", {
     method: "POST",
-    headers: { Origin: origin, "x-forwarded-for": "198.51.100.12" },
+    headers: { Origin: origin, "x-forwarded-for": client },
     body: form,
   });
 }
@@ -21,9 +26,25 @@ test("listen route scores browser transcripts without a provider", async () => {
   assert.equal(response.headers.get("cache-control"), "no-store, max-age=0");
   assert.deepEqual(await response.json(), {
     level: "correct",
+    score: 100,
+    reason: "exact_hanzi",
     heard: "猫",
     heardPinyin: "mao",
   });
+});
+
+test("listen route scores an exact browser transcript for every seeded word", async () => {
+  for (const [index, word] of CURRICULUM.entries()) {
+    const form = new FormData();
+    form.append("wordId", word.id);
+    form.append("text", word.hanzi);
+
+    const response = await POST(
+      listenRequest(form, "https://nui.example", `203.0.113.${index + 1}`),
+    );
+    assert.equal(response.status, 200, word.id);
+    assert.equal((await response.json()).level, "correct", word.id);
+  }
 });
 
 test("listen route rejects cross-origin attempts before parsing", async () => {
@@ -72,6 +93,25 @@ test("listen route rejects ambiguous audio and text attempts", async () => {
   assert.equal((await response.json()).code, "ambiguous_attempt");
 });
 
+test("listen route rejects duplicate or mistyped attempt fields", async () => {
+  const duplicateText = new FormData();
+  duplicateText.append("wordId", "mao");
+  duplicateText.append("text", "猫");
+  duplicateText.append("text", "狗");
+
+  const duplicateResponse = await POST(listenRequest(duplicateText));
+  assert.equal(duplicateResponse.status, 400);
+  assert.equal((await duplicateResponse.json()).code, "invalid_attempt");
+
+  const stringAudio = new FormData();
+  stringAudio.append("wordId", "mao");
+  stringAudio.append("audio", "not-a-file");
+
+  const mistypedResponse = await POST(listenRequest(stringAudio));
+  assert.equal(mistypedResponse.status, 400);
+  assert.equal((await mistypedResponse.json()).code, "invalid_attempt");
+});
+
 test("listen route sends approved WAV audio through the voice adapter", async () => {
   const originalFetch = globalThis.fetch;
   const originalKey = process.env.IAPP_API_KEY;
@@ -97,6 +137,8 @@ test("listen route sends approved WAV audio through the voice adapter", async ()
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), {
       level: "correct",
+      score: 100,
+      reason: "exact_hanzi",
       heard: "猫",
       heardPinyin: "mao",
     });

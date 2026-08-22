@@ -1,105 +1,115 @@
 # วัวนุ้ย (Nui AI)
 
-วัวหน้าเกลียดที่ชวนเด็กวัย 6–8 ขวบสอนคำภาษาจีนให้มัน ผ่านไมโครโฟนในเบราว์เซอร์
+เกมฝึกคำศัพท์ภาษาจีนสำหรับเด็กวัย 6–8 ขวบ เด็กพูดคำเป้าหมายสั้น ๆ ให้
+“วัวนุ้ย” ฟัง ระบบตัดสินคำตอบด้วยกติกาที่แน่นอน แล้วนุ้ยตอบสนองด้วยประโยคไทย
+และไฟล์เสียงที่ทีมงานตรวจแล้ว
 
-นุ้ยไม่ใช่ครู มันเป็นเพื่อนร่วมเรียนที่ขี้ลืม มันถามเป็นภาษาไทยว่า *"คำว่าแมว
-ภาษาจีนพูดว่าอะไรนะ นุ้ยลืมสนิทเลย"* เด็กตอบเป็นภาษาจีน ระบบฟังแล้วบอกว่าถูก
-ใกล้เคียง หรือยังไม่ใช่ — เด็กได้เป็นคนสอน ไม่ใช่คนถูกสอน
+## ลูปการเล่น
 
-## ทำไมต้องแยกเสียงนุ้ยกับเสียงคำศัพท์
+1. แอปแสดงคำเป้าหมายและเปิดเสียงตัวอย่างภาษาจีนที่เตรียมไว้
+2. เด็กกดไมโครโฟนและพูดเป็นเวลาไม่เกิน 5 วินาที
+3. Mandarin ASR ถอดเสียงคำตอบ
+4. `app/lib/match.ts` เปรียบเทียบข้อความกับตัวอักษร พินอิน และวรรณยุกต์ของคำเป้าหมาย
+5. โค้ดเกมให้ผล `correct`, `close`, `miss` หรือ `silent`
+6. ถ้าพูดถูก วัวจะเปลี่ยนเป็นอารมณ์ดีและเล่นไฟล์ `correct-*` จากคลังเสียงไทยทันที
 
-- **เสียงนุ้ย** มาจากโมเดลเสียง `gpt-audio-1.5` ซึ่งแสดงบทเป็นวัวไทยได้โดยตรง
-- **เสียงคำศัพท์จีน** เป็นเสียงต้นแบบที่ render เก็บไว้ล่วงหน้า เพื่อให้ทุกคน
-  ได้ยินการออกเสียงชุดเดียวกันและเล่นได้แม้บริการภายนอกล่ม
+ผลการตัดสินและสถานะเกมไม่ถูกสร้างโดยโมเดลภาษา จึงทดสอบซ้ำได้และไม่เปลี่ยนไป
+ตามคำตอบของโมเดล
 
-นุ้ยจึงยังเป็นวัวไทยที่กำลังเรียนจีน และเปิด "เสียงเพื่อนจีน" ให้เด็กฟังเป็นต้นแบบ
+## เสียงและการรู้จำคำพูด
 
-## ชั้นของเสียงและการฟัง
+| งาน | วิธีหลัก | ทางสำรอง |
+| --- | --- | --- |
+| ปฏิกิริยาภาษาไทยของนุ้ย | ไฟล์ที่ตรวจแล้วใน `public/audio/th/` | `speechSynthesis` ของเบราว์เซอร์ |
+| ฟังเด็กพูดภาษาจีน | iApp Chinese ASR | Browser ASR ภาษา `zh-CN` หรือโหมดฝึกพูด |
+| เสียงต้นแบบภาษาจีน | ไฟล์ใน `public/audio/zh/` | — |
 
-ทุกชั้นถอยลงมาได้เอง แอปยังเล่นต่อได้แม้บริการข้างนอกล่มหรือยังไม่ได้ใส่ key
-
-| งาน | ชั้นที่ 1 | ชั้นที่ 2 | ชั้นที่ 3 |
-| --- | --- | --- | --- |
-| เสียงไทยของนุ้ย | OpenAI `gpt-audio-1.5` native audio | ไฟล์ที่ render ไว้ใน `public/audio/th/` | `speechSynthesis` ของเบราว์เซอร์ |
-| ฟังเด็กพูดจีน | iApp Chinese ASR | `webkitSpeechRecognition` ภาษา `zh-CN` | โหมดฝึกพูด (ไม่ตัดสิน) |
-| เสียงต้นแบบภาษาจีน | ไฟล์ใน `public/audio/zh/` (commit ไว้แล้ว) | — | — |
-
-เสียงต้นแบบภาษาจีนเป็นไฟล์ static เสมอ จึงเล่นได้ทันทีและไม่พึ่งเน็ตหน้างาน
+ไม่มี runtime TTS หรือ realtime speech-to-speech ในลูปเกม TTS ใช้เฉพาะตอนสร้าง
+คลังเสียงล่วงหน้าด้วย `npm run gen:audio` เท่านั้น จากนั้นต้องฟัง ตรวจ และ commit
+ไฟล์ที่ผ่านการอนุมัติก่อนนำไปใช้กับเด็ก
 
 ## เริ่มใช้งาน
 
 ```bash
 npm ci
-npm run gen:audio   # render เสียงลง public/audio (ไฟล์ commit ไว้แล้ว รันซ้ำเมื่อแก้คำศัพท์)
 npm run dev
 ```
 
 เปิด [http://localhost:3000](http://localhost:3000) แล้วอนุญาตให้ใช้ไมโครโฟน
+ไฟล์เสียงที่จำเป็นถูก commit ไว้แล้ว จึงไม่ต้องเรียก TTS ตอนเล่นเกม
 
-### API key (ไม่ใส่ก็เล่นได้)
+เปิดโหมดตรวจคะแนนด้วย `?debug=1` และล็อกคำแรกด้วย `?word=<id>` เช่น
+[http://localhost:3000/?word=mao&debug=1](http://localhost:3000/?word=mao&debug=1)
+แผง debug จะแสดงคำเป้าหมาย ข้อความที่ ASR ได้ พินอินที่ normalize แล้ว ชั้น ASR
+คะแนนเต็ม 100 เหตุผล และผล `correct`, `close`, `miss` หรือ `silent` ล่าสุด
+
+### Server ASR
 
 ```bash
-export OPENAI_API_KEY=...        # เปิดโมเดลเสียงของนุ้ย
-export IAPP_API_KEY=...          # เปิด iApp Chinese ASR
-export IAPP_CHILD_AUDIO_PROCESSING_APPROVED=true # เปิด iApp Chinese ASR หลังผ่าน child-data review
-export AI_GATEWAY_API_KEY=...    # เปิดให้ Grok 4.6 แต่งคำพูดของนุ้ยเอง
+export IAPP_API_KEY=...
+export IAPP_CHILD_AUDIO_PROCESSING_APPROVED=true
 ```
 
-ถ้าไม่มี `OPENAI_API_KEY` เสียงไทยจะใช้ไฟล์ที่ render ไว้ ส่วน server ASR
-ต้องมีทั้ง `IAPP_API_KEY` และ `IAPP_CHILD_AUDIO_PROCESSING_APPROVED=true` ถ้ายังไม่เปิด flag
-แอปจะถอยไปใช้ browser ASR หรือโหมดฝึกพูด โดยไม่ส่งเสียงเด็กออกจากแอป
-และถ้าไม่มี
-`AI_GATEWAY_API_KEY` นุ้ยจะพูดจากคลังประโยคใน `app/lib/nuiLines.ts` แทน
+Server ASR เปิดเมื่อมีทั้งสองตัวแปรเท่านั้น ถ้ายังไม่เปิด approval flag แอปจะใช้
+Browser ASR หรือโหมดฝึกพูด และไม่ส่งเสียงเด็กไปยังผู้ให้บริการภายนอก
 
-ห้ามเปิด approval flag จนกว่าจะตรวจสัญญาผู้ให้บริการ การเก็บรักษา/ลบข้อมูล
+ห้ามเปิด approval flag จนกว่าจะตรวจสัญญาผู้ให้บริการ การเก็บรักษาและลบข้อมูล
 ขั้นตอนขอความยินยอมจากผู้ปกครอง และกฎหมายคุ้มครองข้อมูลเด็กที่เกี่ยวข้องแล้ว
 
-หลังใส่ key แล้วให้รัน `npm run spike` ก่อนเสมอ มันจะทดสอบทั้ง OpenAI voice
-model และสังเคราะห์เสียงจีนจริงส่งเข้า iApp ASR เพื่อยืนยันว่า
-`extractTranscript` ใน `app/lib/providers.ts` อ่าน response ได้ถูกต้อง จากนั้นรัน
-`npm run gen:audio` ซ้ำเพื่อให้คลังเสียงไทยใช้เสียงโมเดลเดียวกับ runtime
+### สร้างคลังเสียงใหม่
+
+```bash
+export IAPP_API_KEY=...
+npm run spike
+npm run gen:audio
+npm run gen:audio -- --missing-only # สร้างต่อเฉพาะไฟล์ที่ยังขาด
+```
+
+`npm run spike` ตรวจ iApp Mandarin ASR และ Kaitom TTS integration ส่วน
+`npm run gen:audio` ใช้ Kaitom TTS สร้างไฟล์เสียงไทยแบบ build-time ถ้าไม่มี key
+สคริปต์จะใช้ Edge TTS เป็นเสียงชั่วคราวสำหรับการพัฒนา ไม่ว่าใช้ผู้ให้บริการใด
+ไฟล์ใหม่ต้องผ่านการฟังตรวจโดยผู้รับผิดชอบก่อน merge หรือนำไปใช้กับเด็กเสมอ
+
+## การตัดสินคำตอบ
+
+`app/lib/match.ts` ผ่อนปรนโดยตั้งใจสำหรับเด็กไทยที่กำลังเริ่มเรียน:
+
+- **100 / correct** — ตัวอักษรหรือการออกเสียงตรงกัน
+- **80 / close** — พยางค์ตรง แต่วรรณยุกต์ต่างหรือไม่มีวรรณยุกต์
+- **60 / close** — พยัญชนะต้นตรงและเสียงสระใกล้เคียง
+- **0 / miss** — คนละคำ
+- **0 / silent** — ไม่มีคำตอบที่รู้จำได้
+
+พยัญชนะต้นต้องตรงเสมอ เพื่อไม่ให้คำที่ไม่เกี่ยวกันถูกจัดว่าใกล้เคียง ปรับความ
+เข้มงวดของสระได้ที่ `CLOSE_RIME_DISTANCE`
 
 ## คำสั่ง
 
 | คำสั่ง | หน้าที่ |
 | --- | --- |
-| `npm run dev` | dev server ที่พอร์ต 3000 |
-| `npm run build` | production build |
-| `npm test` | unit test ของ logic ตัดสินคำตอบและ WAV encoder |
-| `npm run lint` | ESLint |
-| `npm run typecheck` | `tsc --noEmit` |
-| `npm run gen:audio` | render เสียงจีนและไทยทั้งหมดลง `public/audio/` |
-| `npm run spike` | ยิงทดสอบ iApp ASR / OpenAI voice model / Grok 4.6 ด้วย key จริง |
+| `npm run dev` | เปิด dev server ที่พอร์ต 3000 |
+| `npm run build` | สร้าง production build |
+| `npm test` | รัน unit และ API route tests |
+| `npm run lint` | รัน ESLint |
+| `npm run typecheck` | รัน `tsc --noEmit` |
+| `npm run gen:audio` | สร้างคลังเสียง static ใน `public/audio/` (`-- --missing-only` เพื่อสร้างต่อ) |
+| `npm run spike` | ตรวจ iApp ASR และ build-time TTS ด้วย key จริง |
 
-## การตัดสินคำตอบ
+## โครงสร้างที่เกี่ยวข้อง
 
-`app/lib/match.ts` ให้ผลสามระดับ ผ่อนปรนโดยตั้งใจ เพราะผู้เรียนคือเด็กไทย
-ไม่ใช่เจ้าของภาษา
-
-- **correct** — เจอตัวอักษรเป้าหมาย หรือพินอินพร้อมวรรณยุกต์ตรงกัน
-- **close** — พยางค์เดียวกันแต่วรรณยุกต์เพี้ยน หรือสระต่างกันไม่เกินหนึ่งตัว
-  โดยพยัญชนะต้นต้องตรง (เช่น 猫 ออกมาเป็น 喵)
-- **miss** — คนละคำ
-
-พยัญชนะต้นต้องตรงเสมอ ไม่งั้นคำที่ไม่เกี่ยวกันเลยอย่าง 好 จะกลายเป็น
-"เกือบถูก" ของ 猫 ปรับความเข้มงวดได้ที่ `CLOSE_RIME_DISTANCE`
-
-## โครงสร้าง
-
-```
+```text
 app/
-  page.tsx                  state machine ของบทสนทนา
-  components/NuiCow.tsx     วัว SVG 5 อารมณ์ ปากขยับตามความดังเสียง
-  lib/audioEngine.ts        AudioContext เดียวของแอป: อัด เล่น และถอยชั้นเสียง
-  lib/voice-provider.ts     adapter ของ iApp Chinese ASR และ OpenAI native voice model
-  lib/audio-upload.ts       จำกัดขนาด ชนิดไฟล์ และตรวจ WAV header
-  lib/api-security.ts       same-origin, rate limit และ no-store response
-  lib/match.ts              ตัดสินคำตอบสามระดับ
-  lib/curriculum.ts         ชุดคำปิด 12 คำ
-  lib/nuiLines.ts           คลังประโยคไทยที่ render ไว้ล่วงหน้าได้
-  api/listen                เสียงหรือข้อความ เข้าไปตัดสิน
-  api/say                   ข้อความไทย เข้า voice model ออกมาเป็น WAV เสียงนุ้ย
-  api/chat                  ผลการตอบ เข้า Grok 4.6 ออกมาเป็นคำพูดของนุ้ย
-scripts/generate-audio.ts   render เสียงทั้งหมดลง public/audio
-scripts/spike.ts            ทดสอบบริการที่ต้องใช้ key
+  page.tsx                  state machine ของเกมและหน้าต่างรับเสียง 5 วินาที
+  components/NuiCow.tsx     วัว SVG และอารมณ์ตอบสนอง
+  lib/audioEngine.ts        อัดเสียง เล่นไฟล์ static และ browser fallback
+  lib/audio-upload.ts       ตรวจ PCM16 mono 16 kHz WAV และจำกัด 5 วินาที
+  lib/voice-provider.ts     iApp ASR runtime และ Kaitom TTS build-time
+  lib/match.ts              ตัดสินคำตอบแบบ deterministic
+  lib/curriculum.ts         ชุดคำศัพท์ปิด 200 คำใน 10 หมวด
+  lib/nuiLines.ts           คลังประโยคไทยที่ตรวจและ render ล่วงหน้า
+  api/listen/route.ts       รับคำตอบและเรียก Mandarin ASR
+  api/chat/route.ts         เลือกปฏิกิริยาจากคลังตามผล correct/close/miss/silent
+scripts/
+  generate-audio.ts         สร้างไฟล์ static ด้วย TTS นอก runtime
+  spike.ts                  ตรวจ integration ของ iApp
 ```
