@@ -39,23 +39,24 @@
 
 .tail {
   position: absolute;
-  bottom: -18px;
-  left: 42px;
+  bottom: -19px;
+  left: 50%;
   width: 0;
   height: 0;
-  border-left: 14px solid transparent;
-  border-right: 20px solid transparent;
-  border-top: 20px solid var(--ink);
+  transform: translateX(-50%);
+  border-left: 15px solid transparent;
+  border-right: 21px solid transparent;
+  border-top: 21px solid var(--ink);
 }
 
 .tail::after {
   content: "";
   position: absolute;
-  top: -24px;
-  left: -9px;
+  top: -25px;
+  left: -10px;
   width: 0;
   height: 0;
-  border-left: 9px solid transparent;
-  border-right: 14px solid transparent;
-  border-top: 14px solid var(--card);
+  border-left: 10px solid transparent;
+  border-right: 15px solid transparent;
+  border-top: 15px solid var(--card);
 }

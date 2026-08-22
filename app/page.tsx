@@ -284,28 +284,24 @@ export default function Home() {
         <p className={styles.subtitle}>เพื่อนร่วมเรียนภาษาจีนที่ขี้ลืมที่สุดในโลก</p>
       </header>
 
+      <SpeechBalloon text={caption} speaking={speaking} getLevel={speaking ? mouthLevel : null} />
+
       <div className={styles.stage}>
-        <div className={styles.cowColumn}>
-          <SpeechBalloon
-            text={caption}
-            speaking={speaking}
-            getLevel={speaking ? mouthLevel : null}
-          />
-          <div className={styles.cowSlot}>
-            {webgl ? (
-              <ThuiCow3D
-                emotion={emotion}
-                getMouthLevel={speaking ? mouthLevel : null}
-                celebrateToken={celebrateToken}
-                onReady={markCowReady}
-              />
-            ) : null}
-            {!webgl || !cowReady ? (
-              <div className={styles.cowPlaceholder}>
-                <ThuiCow2D emotion={emotion} getMouthLevel={speaking ? mouthLevel : null} />
-              </div>
-            ) : null}
-          </div>
+        <div className={styles.cowSlot}>
+          {webgl ? (
+            <ThuiCow3D
+              emotion={emotion}
+              getMouthLevel={speaking ? mouthLevel : null}
+              celebrateToken={celebrateToken}
+              keepDancing={stage === "summary"}
+              onReady={markCowReady}
+            />
+          ) : null}
+          {!webgl || !cowReady ? (
+            <div className={styles.cowPlaceholder}>
+              <ThuiCow2D emotion={emotion} getMouthLevel={speaking ? mouthLevel : null} />
+            </div>
+          ) : null}
         </div>
 
         {stage === "playing" && word ? (
